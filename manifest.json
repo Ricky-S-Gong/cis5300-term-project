@@ -1,0 +1,56 @@
+{
+  "seed": 5300,
+  "sources": {
+    "gsm8k/grade_school_math/data/train.jsonl": {
+      "url": "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/train.jsonl",
+      "revision": "3101c7d5072418e28b9008a6636bde82a006892c",
+      "sha256": "17f347dc51477c50d4efb83959dbb7c56297aba886e5544ee2aaed3024813465"
+    },
+    "gsm8k/grade_school_math/data/test.jsonl": {
+      "url": "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/grade_school_math/data/test.jsonl",
+      "revision": "3101c7d5072418e28b9008a6636bde82a006892c",
+      "sha256": "3730d312f6e3440559ace48831e51066acaca737f6eabec99bccb9e4b3c39d14"
+    },
+    "svamp/SVAMP.json": {
+      "url": "https://raw.githubusercontent.com/arkilpatel/SVAMP/78e727689e1c1bebfc4be39c446898e8e10b0518/SVAMP.json",
+      "revision": "78e727689e1c1bebfc4be39c446898e8e10b0518",
+      "sha256": "5be77703a6d891ae476d7c082787ad361392aa02453b132516cdd5f4e7934e3e"
+    },
+    "gsm8k/LICENSE": {
+      "url": "https://raw.githubusercontent.com/openai/grade-school-math/3101c7d5072418e28b9008a6636bde82a006892c/LICENSE",
+      "revision": "3101c7d5072418e28b9008a6636bde82a006892c",
+      "sha256": "86bbb73e855821d7c401912fd4bf82e34313e6e3b6fd6f909f2b6cc9e209a53b"
+    },
+    "svamp/LICENSE": {
+      "url": "https://raw.githubusercontent.com/arkilpatel/SVAMP/78e727689e1c1bebfc4be39c446898e8e10b0518/LICENSE",
+      "revision": "78e727689e1c1bebfc4be39c446898e8e10b0518",
+      "sha256": "07ce3a34de7a865345634f9278bc26ddcacc2d0defd348c28e3f4603448b9ba4"
+    }
+  },
+  "removed_train_test_overlap": 0,
+  "counts": {
+    "train": 6726,
+    "dev": 747,
+    "test": 1319,
+    "transfer": 1000
+  },
+  "transfer_overlap": {
+    "train": 0,
+    "dev": 0,
+    "test": 0
+  },
+  "within_split_duplicate_questions": {
+    "train": 0,
+    "dev": 0,
+    "test": 0,
+    "transfer": 0
+  },
+  "files": {
+    "dev.jsonl": "dfb85312873d7110bdb6a8026d118fd3f8055abb67694208a7e62dbb0d97a0d1",
+    "gsm8k-LICENSE": "86bbb73e855821d7c401912fd4bf82e34313e6e3b6fd6f909f2b6cc9e209a53b",
+    "svamp-LICENSE": "07ce3a34de7a865345634f9278bc26ddcacc2d0defd348c28e3f4603448b9ba4",
+    "test.jsonl": "8d8e55c0c2be1215b99cfd16124a16ff02f1d9a77e32643a57bf50a4d5fa6b9a",
+    "train.jsonl": "2aa682482098fba4d6067be06fd53a486052d55c41abb37c310c2050a1acd3df",
+    "transfer.jsonl": "8cf2605cabfb407c290441cffe321300d777bbade098e8dc716a9116edc092bb"
+  }
+}

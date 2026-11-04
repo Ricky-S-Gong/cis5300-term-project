@@ -1,0 +1,48 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath,microtype}
+\usepackage[authoryear,round]{natbib}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlength{\bibsep}{0.1em}
+\pagestyle{empty}
+\begin{document}
+\begin{center}
+{\large\bfseries Before the Answer: Predicting Small Language Model\\
+Failures with Sparse Autoencoder Features}\par
+\vspace{0.4em}
+Ricky Gong, Eric Gu, Allan Meng, Jerry Li\\
+{\small CIS 5300 Fall 2026 --- Milestone 1}
+\end{center}
+Small language models offer inexpensive inference but can fail on multi-step mathematics. We investigate whether sparse autoencoder (SAE) features from a model's prompt processing can predict its failures before the first answer token, and whether these predictions support cost-effective routing from Gemma 3 4B IT to 12B IT.
+
+\section*{Related Work}
+\textbf{Evaluating sparse representations.}
+\citet{kantamneni2025} test SAE activation probes against conventional methods, including raw-activation logistic regression, PCA-based probes, and nonlinear classifiers. They evaluate data scarcity, class imbalance, label noise, and covariate shift, selecting methods by validation AUROC and evaluating on held-out data. Under standard conditions, SAE methods are selected in 14 of 133 datasets when added to the candidate pool, yet slightly reduce test AUROC overall. Occasional dataset-level gains therefore do not translate into consistent improvements over strong baseline selection. This motivates our matched comparison of raw-state and SAE logistic probes and our inclusion of simple controls.
+
+\textbf{Representing reasoning steps.}
+\citet{yang2026} introduce a step-level SAE that encodes generated reasoning steps with context-conditioned sparsity. A reconstruction information bottleneck separates incremental step information from background context. Linear probes recover attributes such as step length, correctness, and logicality across Qwen and Llama backbones. On the evaluated correctness and logicality tasks, the paper reports accuracy gains of at least 10\% over majority-class prediction, while token-level SAE features often perform near statistical baselines. These results support sparse representations as signals of reasoning quality during generation. Our study asks whether useful correctness information is already available in prompt activations, early enough to make a routing decision before generating a solution.
+
+\textbf{Learning adaptive routers.}
+\citet{ong2025} train RouteLLM routers from Chatbot Arena preferences, augmented with judged comparisons. They compare similarity-weighted ranking, matrix factorization, a BERT classifier, and a causal language-model classifier, using predicted strong-model wins to select a model. For GPT-4 and Mixtral-8x7B, their best MT Bench routing result reaches 95\% of GPT-4 quality with an estimated 3.66-fold cost saving relative to always using GPT-4. This estimate uses API token prices and an assumed average input/output mix. Performance also transfers to unseen model pairs. Our project connects this routing objective to internal prompt representations, comparing predicted 4B failure with predicted 12B-versus-4B correctness benefit at matched escalation budgets.
+
+\section*{Data}
+We collected GSM8K from its authors' repository \citep{cobbe2021} and SVAMP from its authors' repository \citep{patel2021}. GSM8K supplies the main mathematics task. We retain all 1,319 official test items and split the 7,473 official training items into training and development sets using seed 5300. We group questions by Unicode-normalized, case-folded, whitespace-collapsed text before splitting. SVAMP's 1,000 challenge items form a separate transfer evaluation set. Exact normalized-question checks find no duplicates within or between these four sets.
+
+\begin{center}
+\begin{tabular}{llrl}
+Dataset & Split & Items & Use\\\hline
+GSM8K & Train & 6,726 & Fit supervised probes\\
+GSM8K & Development & 747 & Tune probes and routing thresholds\\
+GSM8K & Test & 1,319 & Final held-out evaluation\\
+SVAMP & Transfer & 1,000 & Transfer evaluation without retuning
+\end{tabular}
+\end{center}
+
+Each UTF-8 JSONL record contains a stable ID, source, question, and numeric gold answer stored as a string. GSM8K answers come from the text following \texttt{\#\#\#\#}; SVAMP inputs concatenate \texttt{Body} and \texttt{Question}. Only the question enters the model prompt. Model-specific failure labels will be constructed after fixed-protocol generation by comparison with the gold answer, recording parsing failures separately. Hyperparameters and routing thresholds will use development data; test and transfer outcomes are reserved for final evaluation.
+
+The complete collection is packaged in \texttt{data.tar.gz}, with source licenses and a manifest recording fixed upstream revisions, SHA-256 checksums, counts, and overlap checks. The accompanying \texttt{data.md} documents the schema, a real training example, collection procedure, and \href{https://drive.google.com/drive/folders/1ty8y78ChJFCK8uVoRE5EUXBuuNA1Ivaf}{full-data download}. Collection and preprocessing ran locally on CPU. Model outputs and activation features remain subsequent experimental work.
+{\small\bibliographystyle{acl_natbib}\bibliography{references}}
+\end{document}
