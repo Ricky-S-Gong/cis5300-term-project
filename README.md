@@ -1,32 +1,18 @@
 # Before the Answer: Predicting Small Language Model Failures with Sparse Autoencoder Features
 
+## Introduction
+
 CIS 5300 Fall 2026 term project by Ricky Gong, Eric Gu, Allan Meng, and Jerry Li.
 
-We study whether sparse autoencoder features from prompt activations can predict Gemma 3 4B IT failures before answer generation, and help route questions to Gemma 3 12B IT. GSM8K is the main benchmark and SVAMP is the transfer evaluation set.
+We study whether sparse autoencoder features extracted from prompt activations can predict Gemma 3 4B IT failures before answer generation, and whether these predictions improve the accuracy–cost trade-off of routing questions to Gemma 3 12B IT. We compare SAE-based probes with raw hidden-state probes and simple baselines, using GSM8K for the main task and SVAMP for transfer evaluation.
 
 ## Milestones
 
-| Milestone | Status | Materials |
+| Milestone | Content | Materials |
 | --- | --- | --- |
-| Milestone 1 | Report and data prepared | [Submission files and LaTeX](milestones/milestone1/) |
+| Milestone 1 | Literature review of three papers and collection of training, development, test, and transfer data. | [Submission files and LaTeX](milestones/milestone1/) · [Overleaf report](https://www.overleaf.com/project/6aeba2d2101bae6c7ee2954b) |
 
-Future milestone deliverables will be added under `milestones/` as they are prepared. Shared implementation lives under `src/`.
-
-## Milestone 1
-
-### Submit
-
-| Deliverable | Location |
-| --- | --- |
-| Two-page report, including references | [report.pdf](milestones/milestone1/report.pdf) |
-| Data sources, format, example, and split counts | [data.md](milestones/milestone1/data.md) |
-| Complete training, development, test, and transfer data | [data.tar.gz on Drive](https://drive.google.com/file/d/1qSzlqdChgsf74QUKpKvuO18wimn2RehR/view) |
-
-Download these three files for Gradescope. The archive contains all four complete JSONL splits, source licenses, and a provenance manifest. The full data are stored on Drive.
-
-[Overleaf writeup](https://www.overleaf.com/project/6aeba2d2101bae6c7ee2954b) · [Team Drive folder](https://drive.google.com/drive/folders/1ty8y78ChJFCK8uVoRE5EUXBuuNA1Ivaf)
-
-### Data splits
+## Data
 
 | Dataset | Split | Items | Use |
 | --- | --- | ---: | --- |
@@ -35,43 +21,14 @@ Download these three files for Gradescope. The archive contains all four complet
 | GSM8K | Test | 1,319 | Final held-out evaluation |
 | SVAMP | Transfer | 1,000 | Transfer evaluation without retuning |
 
-Seed 5300 determines the train/dev split of the official GSM8K training data. Official test membership is preserved. See data.md for exact normalization, source revisions, and checks. Model-specific failure labels will be generated during later experiments.
+The official GSM8K training set is split into train and dev with seed 5300, preserving the official test set. Normalized-question checks find no overlap between the four splits. Each UTF-8 JSONL record contains a stable ID, source, question, and numeric gold answer.
 
-### Reproduce data
+[Download the complete data archive](https://drive.google.com/file/d/1qSzlqdChgsf74QUKpKvuO18wimn2RehR/view) · [Data format, sources, and collection details](milestones/milestone1/data.md) · [Team Drive folder](https://drive.google.com/drive/folders/1ty8y78ChJFCK8uVoRE5EUXBuuNA1Ivaf)
 
-From the repository root, using Python 3 and its standard library, run
+To reproduce the data from pinned sources, run from the repository root
 
 ```bash
 python3 src/data/prepare_data.py /tmp/cis5300-m1/data
 ```
 
-The command downloads pinned author sources, validates records and train/dev/test overlaps, and writes `/tmp/cis5300-m1/data.tar.gz`. On a macOS Python installation missing default CA certificates, use the system trust store with `SSL_CERT_FILE=/etc/ssl/cert.pem` before the command. Keep certificate verification enabled.
-
-### Compile the report
-
-```bash
-cd milestones/milestone1
-pdflatex main.tex
-bibtex main
-pdflatex main.tex
-pdflatex main.tex
-```
-
-This creates `main.pdf`. The verified submission artifact is `report.pdf`, compiled through Overleaf.
-
-## Code and deliverable layout
-
-```text
-milestones/
-  milestone1/
-    report.pdf
-    data.md
-    main.tex
-    references.bib
-    acl_natbib.bst
-src/
-  data/
-    prepare_data.py
-```
-
-Shared data preparation remains available for later milestones. Each milestone folder holds its own submission files and LaTeX sources.
+This uses Python's standard library and CPU, validates the records and train/dev/test overlaps, and creates `/tmp/cis5300-m1/data.tar.gz`. On macOS installations missing Python's default CA certificates, prefix the command with `SSL_CERT_FILE=/etc/ssl/cert.pem` to use the system trust store.
