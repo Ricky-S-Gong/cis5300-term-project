@@ -1,8 +1,7 @@
-"""Prepare pinned GSM8K/SVAMP data. Usage: python3 scripts/prepare_data.py /tmp/m1-data"""
+"""Prepare pinned GSM8K/SVAMP data. Usage: python3 src/data/prepare_data.py /tmp/m1-data"""
 import hashlib
 import json
 import random
-import re
 import sys
 import tarfile
 import unicodedata

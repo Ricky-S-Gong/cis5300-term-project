@@ -32,4 +32,4 @@ Only `question` should enter the model prompt. Failure labels depend on the fixe
 
 ## Reproduce and inspect
 
-Run `python3 scripts/prepare_data.py /tmp/cis5300-m1/data` from the repository root. The script downloads fixed sources, validates all records and split intersections, and creates `/tmp/cis5300-m1/data.tar.gz`. Extract with `tar -xzf data.tar.gz`. The archive includes all four complete splits, licenses and manifest. No sampling is used. Data preparation uses only Python's standard library and CPU.
+Run `python3 src/data/prepare_data.py /tmp/cis5300-m1/data` from the repository root. The script downloads fixed sources, validates all records and split intersections, and creates `/tmp/cis5300-m1/data.tar.gz`. Extract with `tar -xzf data.tar.gz`. The archive includes all four complete splits, licenses and manifest. No sampling is used. Data preparation uses only Python's standard library and CPU.
