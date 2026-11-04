@@ -1,23 +1,32 @@
-# Milestone 1 data
+# Milestone 1 Data
 
-Complete data: https://drive.google.com/file/d/1qSzlqdChgsf74QUKpKvuO18wimn2RehR/view
+[Download the complete dataset (data.tar.gz)](https://drive.google.com/file/d/1qSzlqdChgsf74QUKpKvuO18wimn2RehR/view)
 
-## Collection and splits
+## Sources and splits
 
-Collected on November 4, 2026 from author repositories. GSM8K main version uses the official training and test files at revision `3101c7d5072418e28b9008a6636bde82a006892c` of https://github.com/openai/grade-school-math. SVAMP uses `SVAMP.json` at revision `78e727689e1c1bebfc4be39c446898e8e10b0518` of https://github.com/arkilpatel/SVAMP. Both source repositories provide MIT licenses, included in the archive. Source URLs and SHA-256 hashes appear in `manifest.json`.
+We use [GSM8K](https://github.com/openai/grade-school-math) for the main experiment and [SVAMP](https://github.com/arkilpatel/SVAMP) to test transfer to a different set of math word problems. Both datasets were downloaded from the authors' repositories on November 4, 2026.
 
-| File | Items | Purpose |
+| File | Examples | Use |
 | --- | ---: | --- |
-| data/train.jsonl | 6726 | Fit supervised probes |
-| data/dev.jsonl | 747 | Tune models and routing thresholds |
-| data/test.jsonl | 1319 | Untouched official GSM8K test membership |
-| data/transfer.jsonl | 1000 | SVAMP transfer evaluation without retuning |
+| `data/train.jsonl` | 6,726 | Train the probes |
+| `data/dev.jsonl` | 747 | Choose hyperparameters and routing thresholds |
+| `data/test.jsonl` | 1,319 | Final GSM8K evaluation |
+| `data/transfer.jsonl` | 1,000 | SVAMP evaluation without retuning |
 
-GSM8K's 7,473 training questions are grouped by NFKC-normalized, case-folded text with collapsed whitespace. Sorted groups are shuffled with Python Random seed 5300, and the first round(10% of groups) form dev. Training questions overlapping official test would be removed. None were found. There are zero normalized-question duplicates within each split and zero overlaps across all four splits. These are exact normalized text checks, not semantic paraphrase detection. Benchmark questions may have appeared in pretrained models' training corpora.
+We split GSM8K's 7,473 training examples into 90% train and 10% dev using seed 5300, and keep its official test set intact. All 1,000 SVAMP examples are reserved for transfer evaluation. We checked for duplicate questions after normalizing Unicode, capitalization, and whitespace, and found none within or across the four splits.
 
-## Format and example
+## Format and examples
 
-UTF-8 JSON Lines, one object per line. `id` is stable within the pinned source, `source` is gsm8k or svamp, `question` is the model input, and `answer` is a finite decimal number represented as a string to preserve precision. GSM8K answers are extracted after the final #### marker. SVAMP questions concatenate Body and Question. Original rationales and equations are not included in model inputs.
+Each file uses UTF-8 JSONL, with one JSON object per line. Both datasets use the same four fields.
+
+| Field | Meaning |
+| --- | --- |
+| `id` | Unique example ID |
+| `source` | `gsm8k` or `svamp` |
+| `question` | The text given to the model |
+| `answer` | Numeric gold answer, stored as a string |
+
+For GSM8K, we take the final answer following `####` in the original answer field. Here is an example from `train.jsonl`, expanded for readability.
 
 ```json
 {
@@ -28,8 +37,21 @@ UTF-8 JSON Lines, one object per line. `id` is stable within the pinned source, 
 }
 ```
 
-Only `question` should enter the model prompt. The main experiment routes from Gemma 3 1B IT to Gemma 3 4B IT. Failure labels target the 1B model and depend on the fixed Gemma generation protocol and will be generated later by numeric answer comparison, with parsing failures recorded separately. Test and transfer outcomes are reserved for final evaluation. Preprocessing and feature selection must be fitted on train only.
+For SVAMP, we join the original `Body` and `Question` fields and retain the numeric answer. Here is an example from `transfer.jsonl`.
 
-## Reproduce and inspect
+```json
+{
+  "id": "svamp-chal-1",
+  "source": "svamp",
+  "question": "Each pack of dvds costs 76 dollars. If there is a discount of 25 dollars on each pack How much do you have to pay to buy each pack?",
+  "answer": "51.0"
+}
+```
 
-Run `python3 src/data/prepare_data.py /tmp/cis5300-m1/data` from the repository root. The script downloads fixed sources, validates all records and split intersections, and creates `/tmp/cis5300-m1/data.tar.gz`. Extract with `tar -xzf data.tar.gz`. The archive includes all four complete splits, licenses and manifest. No sampling is used. Data preparation uses only Python's standard library and CPU.
+Only `question` is passed to the model. We will compare Gemma 3 1B IT and 4B IT outputs with `answer` to create correctness labels. Test and transfer results are reserved for the final evaluation.
+
+## Using the data
+
+The download contains the complete dataset. Extract it with `tar -xzf data.tar.gz` to get the four files above, the source licenses, and a manifest with source versions and checksums.
+
+To recreate the files, run `python3 src/data/prepare_data.py /tmp/cis5300-m1/data` from the repository root. This produces `/tmp/cis5300-m1/data.tar.gz` using Python's standard library.
