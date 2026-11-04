@@ -4,5 +4,5 @@
 *.bbl
 *.blg
 main.pdf
-data/
+/data/
 *.tar.gz
