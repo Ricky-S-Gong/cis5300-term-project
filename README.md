@@ -10,7 +10,7 @@ We study whether sparse autoencoder features extracted from prompt activations c
 
 | Milestone | Content | Materials |
 | --- | --- | --- |
-| Milestone 1 | Literature review of three papers and collection of training, development, test, and transfer data. | [Submission files and LaTeX](milestones/milestone1/) · [Overleaf report](https://www.overleaf.com/project/6aeba2d2101bae6c7ee2954b) |
+| Milestone&nbsp;1 | Literature review of three papers and collection of training, development, test, and transfer data. | [Submission files and LaTeX](milestones/milestone1/) · [Overleaf report](https://www.overleaf.com/project/6aeba2d2101bae6c7ee2954b) |
 
 ## Data
 
