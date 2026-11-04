@@ -28,7 +28,7 @@ UTF-8 JSON Lines, one object per line. `id` is stable within the pinned source, 
 }
 ```
 
-Only `question` should enter the model prompt. Failure labels depend on the fixed Gemma generation protocol and will be generated later by numeric answer comparison, with parsing failures recorded separately. Test and transfer outcomes are reserved for final evaluation. Preprocessing and feature selection must be fitted on train only.
+Only `question` should enter the model prompt. The main experiment routes from Gemma 3 1B IT to Gemma 3 4B IT. Failure labels target the 1B model and depend on the fixed Gemma generation protocol and will be generated later by numeric answer comparison, with parsing failures recorded separately. Test and transfer outcomes are reserved for final evaluation. Preprocessing and feature selection must be fitted on train only.
 
 ## Reproduce and inspect
 

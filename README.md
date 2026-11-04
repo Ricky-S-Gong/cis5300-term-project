@@ -4,7 +4,9 @@
 
 CIS 5300 Fall 2026 term project by Ricky Gong, Eric Gu, Allan Meng, and Jerry Li.
 
-We study whether sparse autoencoder features extracted from prompt activations can predict Gemma 3 4B IT failures before answer generation, and whether these predictions improve the accuracy–cost trade-off of routing questions to Gemma 3 12B IT. We compare SAE-based probes with raw hidden-state probes and simple baselines, using GSM8K for the main task and SVAMP for transfer evaluation.
+We study whether sparse autoencoder features extracted from prompt activations can predict Gemma 3 1B IT failures before answer generation, and whether these predictions improve the accuracy–cost trade-off of routing questions to Gemma 3 4B IT. We compare SAE-based probes with raw hidden-state probes and simple baselines, using GSM8K for the main task and SVAMP for transfer evaluation.
+
+The main experiment uses the 1B-IT layer-13 residual SAE with 16,384 features and target L0 60. See [experiment configuration](docs/experiment.md) for verified checkpoint details, activation extraction, and preflight checks.
 
 ## Milestones
 
