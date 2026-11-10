@@ -14,29 +14,26 @@
 
 ### Probe 实验矩阵
 
-每行明确输入表示，横向比较不同 probe。匹配 SAE 均指 `google/gemma-scope-2-1b-it` 的 `layer_13_width_16k_l0_medium`。**前两行的 logistic regression 是 M2 优先实验，其余为可执行的扩展配置，不表示 M2 必须跑完整个矩阵。**
+固定使用 **Gemma 3 1B IT 第 13 层的 residual output**：raw 为 1,152 维，匹配 SAE 编码后为 16,384 维。下面的 token 均来自完整 prompt，排除 padding。**M2 优先完成前两行的 logistic regression，其余作为扩展。**
 
-| Activation / feature 输入 | Logistic regression | MLP | LSTM |
+| 输入 | Logistic regression | MLP | LSTM |
 | --- | --- | --- | --- |
-| Gemma 3 1B IT，第 13 层 raw activation；完整 prompt 最后一个非 padding token；1,152 维 | **M2 优先：文献强基线** | 单向量分类 | 单步输入，长度 1 |
-| Gemma 3 1B IT，第 13 层 raw activation 经匹配 SAE 编码；完整 prompt 最后一个非 padding token；16,384 维 | **M2 优先：SAE 对照** | 单向量分类 | 单步输入，长度 1 |
-| Gemma 3 1B IT，第 13 层 raw activation；题目文本最后一个 token；1,152 维 | 单向量分类 | 单向量分类 | 单步输入，长度 1 |
-| Gemma 3 1B IT，第 13 层 raw activation 经匹配 SAE 编码；题目文本最后一个 token；16,384 维 | 单向量分类 | 单向量分类 | 单步输入，长度 1 |
-| Gemma 3 1B IT，第 13 层 raw activation；题目文本中间 token；1,152 维 | 单向量分类 | 单向量分类 | 单步输入，长度 1 |
-| Gemma 3 1B IT，第 13 层 raw activation 经匹配 SAE 编码；题目文本中间 token；16,384 维 | 单向量分类 | 单向量分类 | 单步输入，长度 1 |
-| Gemma 3 1B IT，第 13 层 raw activations；题目末尾最多 8 个 token 的向量均值；1,152 维 | 均值向量分类 | 均值向量分类 | 均值作为单步输入，长度 1 |
-| Gemma 3 1B IT，第 13 层 raw activations 分别经匹配 SAE 编码；题目末尾最多 8 个 token 的特征均值；16,384 维 | 均值向量分类 | 均值向量分类 | 均值作为单步输入，长度 1 |
-| Gemma 3 1B IT，第 13 层 raw activations；题目末尾最多 32 个 token 的有序序列；每步 1,152 维 | 补齐后展平，加有效位置 mask | 补齐后展平，加有效位置 mask | **按 token 顺序 probing，最后有效 hidden state 分类** |
-| Gemma 3 1B IT，第 13 层 raw activations 逐 token 经匹配 SAE 编码；题目末尾最多 32 个 token 的有序序列；每步 16,384 维 | 补齐后展平，加有效位置 mask | 补齐后展平，加有效位置 mask | 按 token 顺序 probing，最后有效 hidden state 分类 |
+| Raw：末 token | **优先：raw 基线** | 非线性对照 | 不做（单向量） |
+| SAE：末 token | **优先：SAE 基线** | 非线性对照 | 不做（单向量） |
+| Raw：末 32 均值 | 多 token 均值对照 | 多 token 均值对照 | 不做（已池化） |
+| SAE：末 32 均值 | 多 token 均值对照 | 多 token 均值对照 | 不做（已池化） |
+| Raw：末 32 序列 | 使用上方均值对照 | 使用上方均值对照 | 按 token 顺序 probing |
+| SAE：末 32 序列 | 使用上方均值对照 | 使用上方均值对照 | 按 token 顺序 probing |
 
-**Yihao 建议的 LSTM 是 probe 本身**：将多个 token 的 activation 当成序列，逐步更新 hidden/cell state，最后预测 1B 的回答是否会错；不用于生成数学答案，也不修改 Gemma。表中的单步 LSTM 可以运行，但没有跨 token 建模作用；真正检验该建议的是最后两行的序列输入。
+**输入怎么取：**
 
-**Activation 怎么选：**
+- **末 token**：套用 chat template 并添加 assistant generation prefix 后，最后一个有效 prompt token 的表示。它可能是前缀的一部分；“非 padding”是取有效位置的实现要求，不是额外实验条件。
+- **末 32 均值**：完整 prompt 最后最多 32 个有效 token 的表示取均值；SAE 版本先逐 token 编码，再求均值。
+- **末 32 序列**：保留同一窗口的原始 token 顺序，交给 LSTM；不足 32 个时使用实际长度，屏蔽 padding，取最后有效 hidden state 接分类头。
 
-- **最后一个 prompt token**：chat template 加上 assistant generation prefix 后，取最后一个非 padding 位置；它可能属于格式前缀，不等于题目最后一个 token。
-- **题目 token**：只定位插入 prompt 的 `{question}` 部分，不包含解题指令和 assistant 前缀；通过 tokenizer 的位置映射确认边界，不写死偏移。中间位置取 `floor((题目 token 数−1)/2)`。
-- **池化／序列**：题目不足 8／32 个 token 时使用全部题目 token。均值排除 padding。序列 LR/MLP 在缩放后向右补零至 32 步，按原顺序展平并追加 32 维有效位置 mask；LSTM 用实际序列长度屏蔽 padding，取最后有效位置的 hidden state。SAE 展平输入有 524,288 个特征（另加 mask），需记录其额外内存和过拟合风险，不能与单向量实验混为相同容量。
-- 所有表示均在**第一个答案 token 生成前**提取，不包含 gold 或生成的推理。每题的 raw 与 SAE 必须来自完全相同的位置。
+**LSTM 是 probe，不是答案生成模型。** 它逐步读取 activations 并更新 hidden/cell state，最后预测 1B 是否会答错。单步 LSTM 不检验跨 token 信息，因此不做；序列也不再展平成几十万维输入。均值和 LSTM 使用同一窗口，用于比较池化与序列建模，具体窗口长度 32 是本项目的初始选择。
+
+不单独比较题目末尾与 assistant 前缀，也不取题目中间位置：当前重点是 SAE 表示和多 token 信息，而非格式位置消融；对因果模型，中间位置还未看到后半题目，会引入信息量差异。所有特征均在第一个答案 token 生成前提取，不包含 gold 或生成的推理。
 
 ### 大模型与数据
 
@@ -91,7 +88,9 @@ Solve the problem step by step. End with Final answer: <number>.
 | 1B answer accuracy、错误比例 | 描述标签分布，与 probe 分类准确率分开报告 |
 | 解析失败率、截断率 | 检查标签是否受格式或输出上限影响 |
 
-另保留课程要求的**多数类简单基线**：所有题预测 train 多数类，错误概率固定为 train 错误率。Raw logistic regression 参考 [LLMs Encode Their Failures](https://arxiv.org/abs/2602.09924v4)，不宣称复现原论文分数。
+课程要求的**多数类简单基线**单列：所有题预测 train 多数类，错误概率固定为 train 错误率。
+
+**文献定位：** Raw logistic regression 参考 [LLMs Encode Their Failures](https://arxiv.org/abs/2602.09924v4)，直接对应生成前成败预测；SAE probing 参考 [Are Sparse Autoencoders Useful?](https://proceedings.mlr.press/v267/kantamneni25a.html)。两者并列作为有文献依据的基线方法，不预设谁更强。后者使用特征筛选和 L1 logistic regression；本项目先采用全部 SAE 特征 + L2 的受控对照，明确是适配版本，不冒充原方法复现。SAE 的稀疏性及特征级分析价值不等于已证明更高的错误预测准确率。
 
 训练和选配置只用 train/dev；冻结后做一次 M2 test 评测，不根据 test 调参。指标定义、引用和运行示例写进 `scoring.md`，详细技术检查仍见 [experiment.md](experiment.md)。
 
@@ -100,12 +99,12 @@ Solve the problem step by step. End with Final answer: <number>.
 | 时间 | 工作及完成标准 |
 | --- | --- |
 | 11/10–11 | 完成环境、接口及 parser/scorer 检查；固定配置，启动正式生成与特征提取 |
-| 11/12–14 | 生成 1B train/dev 标签及 raw 特征；先跑简单基线和 raw logistic regression |
-| 11/15–16 | 完成 SAE 对照；用 dev 选配置，冻结后生成 test 标签/特征并评测 |
+| 11/12–14 | 生成 1B train/dev 标签及 raw/SAE 特征；先跑简单基线，再比较两种 logistic regression |
+| 11/15–16 | 完成 raw/SAE 基线比较；用 dev 选配置，冻结后生成 test 标签/特征并评测 |
 | 11/17 | 写报告与使用说明；从独立目录运行提交包，核对分数、页数和文件权限 |
 | 11/18 | 最终检查并提交；确认下一次导师会议已预约 |
 
-算力不足时，优先保证评分、简单基线、raw 强基线和报告；SAE 对照随后。MLP、LSTM、多 token、采样多 seed 和完整 1B→4B 路由不阻塞 M2。数据量若缩减，必须明确报告，不能把子集结果写成全量结果。
+算力不足时，优先保证评分、简单基线、raw/SAE logistic regression 和报告；若 SAE 加载确有阻碍，先交付可运行的 raw 文献基线并说明限制。MLP、LSTM、多 token、采样多 seed 和完整 1B→4B 路由不阻塞 M2。数据量若缩减，必须明确报告，不能把子集结果写成全量结果。
 
 ## 4. 提交清单
 
