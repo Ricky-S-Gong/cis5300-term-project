@@ -9,7 +9,7 @@ Updated after the November 10, 2026 meeting with Yihao Li. The immediate goal is
 - Start with logistic regression on raw activations and on SAE features. Treat SAE performance as an open question. A raw-activation MLP is the next capacity control, after these two runs work.
 - Keep last-prompt-token extraction as the main configuration. Explore alternative prompt positions and mean pooling before adding an LSTM. All candidate inputs must precede the first generated token.
 - Use failure prediction for the main routing experiment. There is no 4B activation probe or third escalation tier. A separate learned benefit predictor is deferred; paired 1B/4B answers are still necessary to evaluate whether escalation helps.
-- Pilot the answer protocol and token limit before producing labels. Multiple generation seeds are useful for sampling experiments, not as independent repeated observations of a greedy answer.
+- Use the fixed answering protocol directly, without a separate pilot. Multiple generation seeds are useful for sampling experiments, not as independent repeated observations of a greedy answer.
 
 The meeting notes' approximately 40–50% 1B accuracy is a planning estimate, not a measured project result. Also, Kantamneni et al.'s reported mean AUROC change of -0.003 concerns adding SAE candidates to a baseline model-selection toolkit; it is not a direct SAE-versus-MLP result for our setup.
 
@@ -25,7 +25,7 @@ Solve the problem step by step. End with Final answer: <number>.
 {question}
 ```
 
-Proposed main decoding is greedy (`do_sample=False`), initially `max_new_tokens=1024`. Run a fixed seed-5300 sample of 200 training questions first. Check parsed answers, termination reasons, class balance, latency, and memory. If a model reaches the token cap on more than 2% of the pilot, increase the shared cap to 2048 and rerun the pilot. Inspect examples even below that threshold. Freeze the actual settings and document unresolved truncations before full generation. Never choose the protocol based on test results.
+Main decoding is greedy (`do_sample=False`) with fixed `max_new_tokens=2048`. There is no separate pilot stage. Save termination reasons and report truncation rates during the formal runs. Freeze the prompt, parser, and generation configuration before producing labels; any protocol change invalidates incompatible cached outputs. Never adjust the protocol based on test results. The 4B model is reserved for later routing experiments and is not required for M2.
 
 Parse only the final answer marker, using an explicitly tested numeric grammar and exact numeric comparison with the gold answer. Save the original output, parsed answer, `parse_ok`, and `truncated` separately from correctness. An unparseable answer counts as incorrect in the main end-to-end label; report parsing and truncation rates so format failures are visible. Do not silently drop these rows or guess the answer from intermediate reasoning.
 
@@ -78,11 +78,11 @@ Use the official Gemma 3 SAE conversion in SAELens and its `encode` method. The 
 
 For the initial experiment, extract small-model activations with unquantized weights using a precision supported by the assigned GPU. Record the actual precision. Cache outputs for each model in separate runs so both models need not occupy GPU memory simultaneously. Freeze the prompt, generation settings, and answer parser before producing full labels. Any later quantization experiment must use separately identified outputs and activation caches.
 
-## Checks before the full model run
+## Runtime validation
 
 The configuration and matrix dimensions have been verified from upstream metadata and the safetensors header. Full model inference and numerical SAE validation have not yet run.
 
-Before generating all labels, load the pinned small model and SAE and check that their model names, activation dimension, and hook agree. Assert encoder shape `(1152, 16384)` and decoder shape `(16384, 1152)`. On a small train-only batch, check finite activations and encoded features, observed L0, and reconstruction error against a mean-activation baseline. Compare hook outputs with hidden-state entry 14 and compare each prompt's selected activation between padded and unpadded execution. Record the installed Transformers and SAELens versions, exact 4B revision, precision, and GPU alongside the cache. The SAE/model checkpoint metadata match has passed; these numerical checks remain required before treating extracted features as validated.
+During the formal extraction job, load the pinned small model and SAE and check that their model names, activation dimension, and hook agree. Assert encoder shape `(1152, 16384)` and decoder shape `(16384, 1152)`. Check finite activations and encoded features throughout extraction; record observed L0 and reconstruction error against a train-fitted mean-activation baseline. These are runtime validation checks, not a separate experiment stage. Compare hook outputs with hidden-state entry 14 and compare each prompt's selected activation between padded and unpadded execution. Record the installed Transformers and SAELens versions, exact 4B revision, precision, and GPU alongside the cache. The SAE/model checkpoint metadata match has passed; these numerical checks remain required before treating extracted features as validated.
 
 GSM8K and SVAMP split memberships are unchanged by the model-pair change. Generate new correctness labels for the selected models. Follow the M2 test-evaluation exception above; final transfer evaluation stays separate from development.
 

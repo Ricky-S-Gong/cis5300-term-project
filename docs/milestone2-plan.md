@@ -8,31 +8,34 @@
 
 - **数据与环境：** 下载 M1 数据，沿用现有切分；确认 Colab GPU、模型访问权限及依赖版本，记录 checkpoint 和运行配置。
 - **解析与评分：** 明确答案格式、数值比较及 probe 输出接口；先用小样例验证解析、指标和 ID 对齐。
-- **200 题 pilot：** 从 train 按 seed 5300 抽题，顺序运行 1B、4B，检查答案解析率、截断率、准确率、显存与耗时；验证 1B hook 和 SAE 编码。
-- **冻结协议：** pilot 后确定 prompt、token 上限和 parser，再批量生成；协议改变时重跑受影响的数据。SAE 有阻碍时先完成 raw baseline。
+- **冻结协议：** 直接按下表配置开展正式实验，不设预实验阶段。运行时检查 hook、特征维度和数值有效性；协议改变时重跑受影响的数据。SAE 有阻碍时先完成 raw baseline。
 
 ## 2. 实验设置
 
 ### Probe 实验矩阵
 
-所有特征来自 **1B 第 13 层（从 0 计数）的 residual output**。表中“优先”为 M2 主实验，“扩展”为基线完成后再做；不要求把整个矩阵跑完。
+每行明确输入表示，横向比较不同 probe。匹配 SAE 均指 `google/gemma-scope-2-1b-it` 的 `layer_13_width_16k_l0_medium`。**前两行的 logistic regression 是 M2 优先实验，其余为可执行的扩展配置，不表示 M2 必须跑完整个矩阵。**
 
-| 特征与 token 选择 | Logistic regression | MLP | LSTM |
+| Activation / feature 输入 | Logistic regression | MLP | LSTM |
 | --- | --- | --- | --- |
-| Raw：最后一个 prompt token，1,152 维 | **优先：文献强基线** | 扩展：非线性对照 | — |
-| SAE：同一 prompt token，16,384 维 | **优先：SAE 对照** | 扩展：非线性对照 | — |
-| Raw：最后一个题目 token，1,152 维 | 扩展：位置对照 | 扩展 | — |
-| Raw：题目中间 token，1,152 维 | 扩展：位置对照 | 扩展 | — |
-| Raw：题目末尾 8 个 token 的均值，1,152 维 | 扩展：多 token 池化 | 扩展 | — |
-| SAE：题目末尾 8 个 token 分别编码后取均值，16,384 维 | 扩展：多 token 池化 | 扩展 | — |
-| Raw：题目末尾最多 32 个 token，保留顺序 | — | — | 扩展：Yihao 建议的序列 probe |
-| SAE：同一最多 32 个 token 的特征序列 | — | — | 后续备选：先评估内存与训练成本 |
+| Gemma 3 1B IT，第 13 层 raw activation；完整 prompt 最后一个非 padding token；1,152 维 | **M2 优先：文献强基线** | 单向量分类 | 单步输入，长度 1 |
+| Gemma 3 1B IT，第 13 层 raw activation 经匹配 SAE 编码；完整 prompt 最后一个非 padding token；16,384 维 | **M2 优先：SAE 对照** | 单向量分类 | 单步输入，长度 1 |
+| Gemma 3 1B IT，第 13 层 raw activation；题目文本最后一个 token；1,152 维 | 单向量分类 | 单向量分类 | 单步输入，长度 1 |
+| Gemma 3 1B IT，第 13 层 raw activation 经匹配 SAE 编码；题目文本最后一个 token；16,384 维 | 单向量分类 | 单向量分类 | 单步输入，长度 1 |
+| Gemma 3 1B IT，第 13 层 raw activation；题目文本中间 token；1,152 维 | 单向量分类 | 单向量分类 | 单步输入，长度 1 |
+| Gemma 3 1B IT，第 13 层 raw activation 经匹配 SAE 编码；题目文本中间 token；16,384 维 | 单向量分类 | 单向量分类 | 单步输入，长度 1 |
+| Gemma 3 1B IT，第 13 层 raw activations；题目末尾最多 8 个 token 的向量均值；1,152 维 | 均值向量分类 | 均值向量分类 | 均值作为单步输入，长度 1 |
+| Gemma 3 1B IT，第 13 层 raw activations 分别经匹配 SAE 编码；题目末尾最多 8 个 token 的特征均值；16,384 维 | 均值向量分类 | 均值向量分类 | 均值作为单步输入，长度 1 |
+| Gemma 3 1B IT，第 13 层 raw activations；题目末尾最多 32 个 token 的有序序列；每步 1,152 维 | 补齐后展平，加有效位置 mask | 补齐后展平，加有效位置 mask | **按 token 顺序 probing，最后有效 hidden state 分类** |
+| Gemma 3 1B IT，第 13 层 raw activations 逐 token 经匹配 SAE 编码；题目末尾最多 32 个 token 的有序序列；每步 16,384 维 | 补齐后展平，加有效位置 mask | 补齐后展平，加有效位置 mask | 按 token 顺序 probing，最后有效 hidden state 分类 |
+
+**Yihao 建议的 LSTM 是 probe 本身**：将多个 token 的 activation 当成序列，逐步更新 hidden/cell state，最后预测 1B 的回答是否会错；不用于生成数学答案，也不修改 Gemma。表中的单步 LSTM 可以运行，但没有跨 token 建模作用；真正检验该建议的是最后两行的序列输入。
 
 **Activation 怎么选：**
 
 - **最后一个 prompt token**：chat template 加上 assistant generation prefix 后，取最后一个非 padding 位置；它可能属于格式前缀，不等于题目最后一个 token。
 - **题目 token**：只定位插入 prompt 的 `{question}` 部分，不包含解题指令和 assistant 前缀；通过 tokenizer 的位置映射确认边界，不写死偏移。中间位置取 `floor((题目 token 数−1)/2)`。
-- **池化／序列**：题目不足 8／32 个 token 时使用全部题目 token。均值排除 padding；LSTM 按原顺序输入，用有效序列末端的 hidden state 做分类，不能直接取 padding 末端。
+- **池化／序列**：题目不足 8／32 个 token 时使用全部题目 token。均值排除 padding。序列 LR/MLP 在缩放后向右补零至 32 步，按原顺序展平并追加 32 维有效位置 mask；LSTM 用实际序列长度屏蔽 padding，取最后有效位置的 hidden state。SAE 展平输入有 524,288 个特征（另加 mask），需记录其额外内存和过拟合风险，不能与单向量实验混为相同容量。
 - 所有表示均在**第一个答案 token 生成前**提取，不包含 gold 或生成的推理。每题的 raw 与 SAE 必须来自完全相同的位置。
 
 ### 大模型与数据
@@ -40,7 +43,7 @@
 | 配置 | 选择 |
 | --- | --- |
 | 小模型 | `google/gemma-3-1b-it`，冻结，提供回答标签和 probe 输入 |
-| 升级模型 | `google/gemma-3-4b-it`，冻结；M2 仅做 pilot，完整路由后置，不训练 4B probe |
+| 升级模型 | `google/gemma-3-4b-it`，冻结；用于后续升级路由，M2 不要求运行 4B，不训练 4B probe |
 | SAE | `google/gemma-scope-2-1b-it`，`resid_post/layer_13_width_16k_l0_medium`，冻结 |
 | 主任务 | GSM8K：train 6,726 / dev 747 / test 1,319 |
 | 迁移评测 | SVAMP 1,000，保留至最终评测，不参与调参 |
@@ -59,13 +62,13 @@ Solve the problem step by step. End with Final answer: <number>.
 | 配置 | 初始设置 |
 | --- | --- |
 | 解码 | Greedy，`do_sample=False` |
-| 输出上限 | `max_new_tokens=1024`；pilot 截断率超过 2% 时升至 2048 并重跑检查 |
+| 输出上限 | 固定 `max_new_tokens=2048`；记录实际截断率，不根据 test 改上限 |
 | 标签 | 最终数值与 gold 相等为正确；probe 预测 `failure=1`，即 1B 答错 |
 | 异常记录 | 解析失败计错；单独保存 `parse_ok`、`truncated` 和原始输出 |
 
 ### Probe 训练参数
 
-以下为待 pilot 验证的起始配置；MLP/LSTM 仅在开展对应扩展时使用。
+以下为正式实验的起始配置；MLP/LSTM 仅在开展对应扩展时使用，模型选择只用 dev。
 
 | 参数 | Logistic regression | MLP | LSTM |
 | --- | --- | --- | --- |
@@ -92,24 +95,11 @@ Solve the problem step by step. End with Final answer: <number>.
 
 训练和选配置只用 train/dev；冻结后做一次 M2 test 评测，不根据 test 调参。指标定义、引用和运行示例写进 `scoring.md`，详细技术检查仍见 [experiment.md](experiment.md)。
 
-## 3. 四人分工
-
-以下为本轮建议分工，按交付物划分；GPU 批量任务按实际耗时共同分片，不要求某人独自跑完全部题目。
-
-| 成员 | 主要负责 | 交付与交接 |
-| --- | --- | --- |
-| **Ricky Gong** | 数据、答案解析、协议整合及最终提交 | 维护 split/ID；实现 parser 与正确性标签；汇总 pilot 配置；整合报告、Drive 材料并协调下次 TA 会议。向 Eric/Jerry 提供统一标签接口 |
-| **Eric Gu** | 模型生成与 raw activation 提取 | 实现 1B 生成、layer-13 hook 和可续跑缓存；完成 1B/4B pilot；向 Allan/Jerry 提供按 ID 对齐的 raw 特征、模型输出及运行记录 |
-| **Allan Meng** | SAE 加载、兼容性检查与特征编码 | 验证 checkpoint、hook、维度、有限值、稀疏度和重建误差；交付配对 SAE 特征与检查记录，供 Jerry 训练 probe |
-| **Jerry Li** | 评分、简单基线与 probe 训练 | 实现 scorer、多数类基线、raw/SAE logistic regression；用 dev 选配置，输出冻结预测及结果表；编写评分和 baseline 使用说明 |
-
-各人写自己负责部分的方法与结果。Eric 与 Ricky 共同复核标签；Eric 与 Allan 复核生成前边界；Ricky 用 Jerry 的评分脚本独立重算报告结果。
-
-## 4. 执行顺序与时间
+## 3. 执行顺序与时间
 
 | 时间 | 工作及完成标准 |
 | --- | --- |
-| 11/10–11 | 接口、parser/scorer 小样例和 200 题 pilot；冻结生成协议，确认 SAE 能用 |
+| 11/10–11 | 完成环境、接口及 parser/scorer 检查；固定配置，启动正式生成与特征提取 |
 | 11/12–14 | 生成 1B train/dev 标签及 raw 特征；先跑简单基线和 raw logistic regression |
 | 11/15–16 | 完成 SAE 对照；用 dev 选配置，冻结后生成 test 标签/特征并评测 |
 | 11/17 | 写报告与使用说明；从独立目录运行提交包，核对分数、页数和文件权限 |
@@ -117,7 +107,7 @@ Solve the problem step by step. End with Final answer: <number>.
 
 算力不足时，优先保证评分、简单基线、raw 强基线和报告；SAE 对照随后。MLP、LSTM、多 token、采样多 seed 和完整 1B→4B 路由不阻塞 M2。数据量若缩减，必须明确报告，不能把子集结果写成全量结果。
 
-## 5. 提交清单
+## 4. 提交清单
 
 | 文件或事项 | 必须包含 |
 | --- | --- |
