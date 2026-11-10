@@ -18,10 +18,10 @@
 
 | 输入 | Logistic regression | MLP | LSTM |
 | --- | --- | --- | --- |
-| Raw：末 token | **优先：raw 基线** | 非线性对照 | 不做（单向量） |
-| SAE：末 token | **优先：SAE 基线** | 非线性对照 | 不做（单向量） |
-| Raw：末 32 均值 | 多 token 均值对照 | 多 token 均值对照 | 不做（已池化） |
-| SAE：末 32 均值 | 多 token 均值对照 | 多 token 均值对照 | 不做（已池化） |
+| Raw：末 token | **优先：raw 基线** | 非线性对照 | 不做 |
+| SAE：末 token | **优先：SAE 基线** | 非线性对照 | 不做 |
+| Raw：末 32 均值 | 多 token 均值对照 | 多 token 均值对照 | 不做 |
+| SAE：末 32 均值 | 多 token 均值对照 | 多 token 均值对照 | 不做 |
 | Raw：末 32 序列 | 使用上方均值对照 | 使用上方均值对照 | 按 token 顺序 probing |
 | SAE：末 32 序列 | 使用上方均值对照 | 使用上方均值对照 | 按 token 顺序 probing |
 
