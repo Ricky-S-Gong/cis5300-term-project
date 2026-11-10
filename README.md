@@ -13,6 +13,7 @@ The main experiment uses the 1B-IT layer-13 residual SAE with 16,384 features an
 | Milestone | Content | Materials |
 | --- | --- | --- |
 | Milestone&nbsp;1 | Literature review of three papers and collection of training, development, test, and transfer data. | [Submission files and LaTeX](milestones/milestone1/) · [Overleaf report](https://www.overleaf.com/project/6aeba2d2101bae6c7ee2954b) |
+| Milestone&nbsp;2 | Evaluation code, simple baseline, and published baseline; due November 18. Experiments not yet run. | [Execution plan](docs/milestone2-plan.md) |
 
 ## Data
 

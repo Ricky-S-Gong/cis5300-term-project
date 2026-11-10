@@ -1,6 +1,48 @@
 # Main experiment configuration
 
-The main experiment routes from Gemma 3 1B IT to Gemma 3 4B IT. Raw-state and SAE probes use only 1B prompt representations before answer generation. Failure routing predicts 1B errors. Benefit routing estimates P(4B correct | 1B prompt representation) minus P(1B correct | the same representation). Both language models and the SAE remain frozen. This supersedes the original proposal's 4B-to-12B model pair and its 4B layer-17 configuration.
+The main experiment routes from Gemma 3 1B IT to Gemma 3 4B IT. Probes use only 1B prompt representations before answer generation to predict whether the 1B model will fail. Both language models and the SAE remain frozen. This supersedes the original proposal's 4B-to-12B model pair and its 4B layer-17 configuration.
+
+Updated after the November 10, 2026 meeting with Yihao Li. The immediate goal is a reproducible evaluation pipeline and baseline probes, not a complete routing system. See the [Milestone 2 execution plan](milestone2-plan.md) for the experiment order and submission checklist.
+
+## Scope after the mentor meeting
+
+- Start with logistic regression on raw activations and on SAE features. Treat SAE performance as an open question. A raw-activation MLP is the next capacity control, after these two runs work.
+- Keep last-prompt-token extraction as the main configuration. Explore alternative prompt positions and mean pooling before adding an LSTM. All candidate inputs must precede the first generated token.
+- Use failure prediction for the main routing experiment. There is no 4B activation probe or third escalation tier. A separate learned benefit predictor is deferred; paired 1B/4B answers are still necessary to evaluate whether escalation helps.
+- Pilot the answer protocol and token limit before producing labels. Multiple generation seeds are useful for sampling experiments, not as independent repeated observations of a greedy answer.
+
+The meeting notes' approximately 40–50% 1B accuracy is a planning estimate, not a measured project result. Also, Kantamneni et al.'s reported mean AUROC change of -0.003 concerns adding SAE candidates to a baseline model-selection toolkit; it is not a direct SAE-versus-MLP result for our setup.
+
+## Data and correctness labels
+
+Keep the M1 splits unchanged: GSM8K train 6,726, dev 747, official test 1,319; SVAMP transfer 1,000. The official GSM8K train pool contains 7,473 questions before our train/dev split. Use train for fitting, dev for all model and protocol comparisons, and no SVAMP results for tuning.
+
+The primary probe target is `failure = 1 - correct_1b`. Correctness is specific to the frozen model and answering protocol, not an intrinsic difficulty label. Use this initial user message with each model's own instruction template:
+
+```text
+Solve the problem step by step. End with Final answer: <number>.
+
+{question}
+```
+
+Proposed main decoding is greedy (`do_sample=False`), initially `max_new_tokens=1024`. Run a fixed seed-5300 sample of 200 training questions first. Check parsed answers, termination reasons, class balance, latency, and memory. If a model reaches the token cap on more than 2% of the pilot, increase the shared cap to 2048 and rerun the pilot. Inspect examples even below that threshold. Freeze the actual settings and document unresolved truncations before full generation. Never choose the protocol based on test results.
+
+Parse only the final answer marker, using an explicitly tested numeric grammar and exact numeric comparison with the gold answer. Save the original output, parsed answer, `parse_ok`, and `truncated` separately from correctness. An unparseable answer counts as incorrect in the main end-to-end label; report parsing and truncation rates so format failures are visible. Do not silently drop these rows or guess the answer from intermediate reasoning.
+
+For a later sampling robustness check, fix temperature, top-p, token cap, and a recorded list of seeds. All runs of a question stay in its existing split. Keep this separate from the primary greedy labels; do not mix per-run binary outcomes with per-question mean success rates. Probe fitting seeds and generation seeds serve different purposes.
+
+## Probe comparisons and evaluation
+
+1. **Simple baseline:** learn the training-set failure rate and majority label; output the same probability and label for every evaluation question.
+2. **Published starting point:** L2-regularized logistic regression on the 1B raw layer-13 vector, adapting the pre-generation linear success-probe approach of [Lugoloobi et al.](https://arxiv.org/abs/2602.09924v4). Predicting failure reverses the success probability. This is an adaptation to a different model and dataset setup, not a claim to reproduce their numerical results.
+3. **SAE comparison:** use the same labels, token position, data IDs, and regularization search budget with logistic regression on the corresponding SAE features. Record active-feature counts and convergence; do not assume a gain.
+4. **Follow-up controls:** raw-state MLP, then alternative prompt positions or mean pooling. Defer LSTM and broad layer searches until the baseline pipeline is complete.
+
+Use failure AUROC as the primary ranking metric, with failure average precision (state this convention rather than ambiguous trapezoidal AUPRC), Brier score, and thresholded classification accuracy. Report the failure prevalence and underlying 1B answer accuracy separately. Fit scalers and any feature selection on train only; choose regularization and thresholds on dev only. A constant score has AUROC 0.5 when both classes occur. Report single-class AUROC as undefined rather than inventing a number.
+
+M2 requires a test score for the simple baseline. After freezing all M2 settings, run one planned GSM8K test evaluation for the simple and published baselines and any finished SAE comparison. Archive those outputs; use dev for subsequent extensions rather than iterating on test scores. SVAMP remains reserved for final transfer evaluation. M2 is therefore a documented baseline test evaluation, not a claim that test scores remain completely unseen until the final report.
+
+For later routing, compare 1B-only, 4B-only, random escalation, and probe-ranked escalation at the same escalation rates. Count both 1B-wrong/4B-right repairs and 1B-right/4B-wrong regressions. Measure prefill, SAE/probe, and generation cost consistently. A failure predictor can be useful without a second learned benefit target, but its routing gains must still be measured with paired answers.
 
 ## Verified SAE configuration
 
@@ -42,7 +84,7 @@ The configuration and matrix dimensions have been verified from upstream metadat
 
 Before generating all labels, load the pinned small model and SAE and check that their model names, activation dimension, and hook agree. Assert encoder shape `(1152, 16384)` and decoder shape `(16384, 1152)`. On a small train-only batch, check finite activations and encoded features, observed L0, and reconstruction error against a mean-activation baseline. Compare hook outputs with hidden-state entry 14 and compare each prompt's selected activation between padded and unpadded execution. Record the installed Transformers and SAELens versions, exact 4B revision, precision, and GPU alongside the cache. The SAE/model checkpoint metadata match has passed; these numerical checks remain required before treating extracted features as validated.
 
-GSM8K and SVAMP records and split memberships are shared across the model-pair change. Failure labels will be generated anew for the selected models. Tune probes and routing thresholds on train/dev, then evaluate once on the untouched official GSM8K test and SVAMP transfer sets.
+GSM8K and SVAMP split memberships are unchanged by the model-pair change. Generate new correctness labels for the selected models. Follow the M2 test-evaluation exception above; final transfer evaluation stays separate from development.
 
 ## Sources
 
