@@ -13,23 +13,84 @@
 
 ## 2. 实验设置
 
-| 项目 | 设置 |
-| --- | --- |
-| 任务 | 在生成答案前预测 1B 是否会答错；`failure=1` 为错误类 |
-| 模型 | 冻结 Gemma 3 1B IT；4B IT 本轮仅做 pilot，完整路由后置 |
-| 数据 | GSM8K train 6,726 / dev 747 / test 1,319；SVAMP 1,000 留作最终迁移评测 |
-| Prompt | 要求逐步解题，以 `Final answer: <number>` 结束；使用模型自己的 chat template |
-| 生成 | 主实验 greedy；初始上限 1,024 tokens，pilot 截断率超过 2% 时升至 2,048 并重跑检查 |
-| 标签 | 将 1B 最终数值答案与 gold 比较；解析失败计错，另存解析和截断状态 |
-| Raw 特征 | 1B 第 13 层（从 0 计数）输出，最后一个非 padding 的 prompt token，1,152 维 |
-| SAE 特征 | 同一 raw 向量经 `google/gemma-scope-2-1b-it` 的 `layer_13_width_16k_l0_medium` 编码，16,384 维 |
-| 简单基线 | 所有题预测 train 多数类；错误概率固定为 train 错误率 |
-| 强基线 | Raw 特征 + L2 logistic regression，参考 [LLMs Encode Their Failures](https://arxiv.org/abs/2602.09924v4)，不宣称复现原论文分数 |
-| SAE 对照 | SAE 特征 + 同样的 logistic regression，与 raw 使用相同样本和调参预算 |
-| 调参 | `C ∈ {0.01, 0.1, 1, 10}`，按 dev AUROC 选取；分类阈值先固定 0.5 |
-| 指标 | 主指标为错误类 AUROC；辅助报告 average precision、Brier score、分类准确率和错误比例 |
+### Probe 实验矩阵
 
-**共同约束：** 特征只来自生成前，不能包含 gold 或生成的推理；预处理只 fit train，SAE 输入不提前标准化。核验 hook、padding 和特征维度，按 ID 对齐标签与特征。训练和选配置用 train/dev；配置冻结后做一次 M2 test 评测，不根据 test 调参。greedy 换 seed 不作为独立重复实验。
+所有特征来自 **1B 第 13 层（从 0 计数）的 residual output**。表中“优先”为 M2 主实验，“扩展”为基线完成后再做；不要求把整个矩阵跑完。
+
+| 特征与 token 选择 | Logistic regression | MLP | LSTM |
+| --- | --- | --- | --- |
+| Raw：最后一个 prompt token，1,152 维 | **优先：文献强基线** | 扩展：非线性对照 | — |
+| SAE：同一 prompt token，16,384 维 | **优先：SAE 对照** | 扩展：非线性对照 | — |
+| Raw：最后一个题目 token，1,152 维 | 扩展：位置对照 | 扩展 | — |
+| Raw：题目中间 token，1,152 维 | 扩展：位置对照 | 扩展 | — |
+| Raw：题目末尾 8 个 token 的均值，1,152 维 | 扩展：多 token 池化 | 扩展 | — |
+| SAE：题目末尾 8 个 token 分别编码后取均值，16,384 维 | 扩展：多 token 池化 | 扩展 | — |
+| Raw：题目末尾最多 32 个 token，保留顺序 | — | — | 扩展：Yihao 建议的序列 probe |
+| SAE：同一最多 32 个 token 的特征序列 | — | — | 后续备选：先评估内存与训练成本 |
+
+**Activation 怎么选：**
+
+- **最后一个 prompt token**：chat template 加上 assistant generation prefix 后，取最后一个非 padding 位置；它可能属于格式前缀，不等于题目最后一个 token。
+- **题目 token**：只定位插入 prompt 的 `{question}` 部分，不包含解题指令和 assistant 前缀；通过 tokenizer 的位置映射确认边界，不写死偏移。中间位置取 `floor((题目 token 数−1)/2)`。
+- **池化／序列**：题目不足 8／32 个 token 时使用全部题目 token。均值排除 padding；LSTM 按原顺序输入，用有效序列末端的 hidden state 做分类，不能直接取 padding 末端。
+- 所有表示均在**第一个答案 token 生成前**提取，不包含 gold 或生成的推理。每题的 raw 与 SAE 必须来自完全相同的位置。
+
+### 大模型与数据
+
+| 配置 | 选择 |
+| --- | --- |
+| 小模型 | `google/gemma-3-1b-it`，冻结，提供回答标签和 probe 输入 |
+| 升级模型 | `google/gemma-3-4b-it`，冻结；M2 仅做 pilot，完整路由后置，不训练 4B probe |
+| SAE | `google/gemma-scope-2-1b-it`，`resid_post/layer_13_width_16k_l0_medium`，冻结 |
+| 主任务 | GSM8K：train 6,726 / dev 747 / test 1,319 |
+| 迁移评测 | SVAMP 1,000，保留至最终评测，不参与调参 |
+| 精度与设备 | 1B 初始不量化；按实际 GPU 选择支持的精度，记录模型版本、依赖、显存与耗时 |
+
+### Prompt 与回答标签
+
+以下用户消息通过各模型自己的 chat template 输入，并启用 generation prompt：
+
+```text
+Solve the problem step by step. End with Final answer: <number>.
+
+{question}
+```
+
+| 配置 | 初始设置 |
+| --- | --- |
+| 解码 | Greedy，`do_sample=False` |
+| 输出上限 | `max_new_tokens=1024`；pilot 截断率超过 2% 时升至 2048 并重跑检查 |
+| 标签 | 最终数值与 gold 相等为正确；probe 预测 `failure=1`，即 1B 答错 |
+| 异常记录 | 解析失败计错；单独保存 `parse_ok`、`truncated` 和原始输出 |
+
+### Probe 训练参数
+
+以下为待 pilot 验证的起始配置；MLP/LSTM 仅在开展对应扩展时使用。
+
+| 参数 | Logistic regression | MLP | LSTM |
+| --- | --- | --- | --- |
+| 结构 | L2 正则的线性分类器 | 单隐藏层 128，ReLU | 单层、单向，hidden size 128；末端状态接线性分类头 |
+| 优化 | 收敛求解，最多 2,000 iterations；检查收敛状态 | Adam，学习率 `1e-3`，weight decay `1e-4` | 同 MLP |
+| 训练量 | `C ∈ {0.01, 0.1, 1, 10}` | batch 64，最多 30 epochs | 同 MLP；显存不足时减 batch 并记录 |
+| 模型选择 | Dev AUROC 选 C | Dev AUROC early stopping，patience 5 | 同 MLP |
+| 随机种子 | 首轮 5300 | 首轮 5300；完成后可用 5301、5302 检查训练稳定性 | 同 MLP |
+
+共同使用 train 拟合的逐维缩放，raw/SAE 均不中心化；SAE 必须**先编码，再做 probe 缩放**。序列缩放排除 padding。分类阈值先固定 0.5，保持自然类别比例。Raw/SAE 对照使用相同样本、调参预算和评测规则。训练 seed 与生成 seed 分开记录，greedy 换 seed 不算独立回答实验。
+
+### Evaluation metrics
+
+| 指标 | 用途 |
+| --- | --- |
+| **Failure AUROC（主指标）** | 检查 probe 能否把答错题排在更高风险位置 |
+| Failure average precision | 检查错误类的检出效果；明确使用 AP，不混称梯形积分 PR 面积 |
+| Brier score | 检查错误概率的预测质量，越低越好 |
+| Probe classification accuracy | 按固定阈值判断“会错／会对”的准确率 |
+| 1B answer accuracy、错误比例 | 描述标签分布，与 probe 分类准确率分开报告 |
+| 解析失败率、截断率 | 检查标签是否受格式或输出上限影响 |
+
+另保留课程要求的**多数类简单基线**：所有题预测 train 多数类，错误概率固定为 train 错误率。Raw logistic regression 参考 [LLMs Encode Their Failures](https://arxiv.org/abs/2602.09924v4)，不宣称复现原论文分数。
+
+训练和选配置只用 train/dev；冻结后做一次 M2 test 评测，不根据 test 调参。指标定义、引用和运行示例写进 `scoring.md`，详细技术检查仍见 [experiment.md](experiment.md)。
 
 ## 3. 四人分工
 
