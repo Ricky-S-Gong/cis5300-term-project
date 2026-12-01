@@ -1,0 +1,89 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath,microtype}
+\usepackage{booktabs,tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.45em}
+\setlength{\intextsep}{6pt}
+\begin{document}
+\begin{center}
+{\large\bfseries Before the Answer: Predicting Small Language Model\\
+Failures with Sparse Autoencoder Features}\\[0.4em]
+Ricky Gong, Eric Gu, Allan Meng, Jerry Li\\
+{\small CIS 5300 Fall 2026 Term Project \textbullet\ Milestone 2}
+\end{center}
+
+\section*{Task and evaluation}
+We predict whether Gemma 3 1B IT will fail on a GSM8K question before it generates an answer. A failure is a wrong numerical answer or an output from which the final answer cannot be parsed. We keep 6,726 training, 747 development, and 1,319 test examples. Gemma answers 807 test questions correctly (61.18\%). The remaining 512 failures include 105 unparsed outputs. We used the revised parser labels throughout. The parser audit had previously inspected some test output formats.
+
+Our primary metric is failure AUROC. Let $p_i$ be the predicted failure probability and let $P$ and $N$ denote the test failures and successes. AUROC measures how often a failure scores above a success, with half credit for ties:
+\[
+\mathrm{AUROC}=\frac{1}{|P||N|}
+\sum_{i\in P,\,j\in N}\left(\mathbf{1}[p_i>p_j]+\tfrac12\mathbf{1}[p_i=p_j]\right).
+\]
+We also report average precision (precision weighted by recall increments), Brier score (mean squared probability error), and probe accuracy at a failure threshold of 0.5. The baseline guides list all test metrics.
+
+\section*{Pre-generation representations}
+Through causal attention, the last valid prompt token can attend to the entire question. We read its residual state before answer generation, when a routing decision could be made. Both probes start from layer 13 (zero-indexed), the activation site of the matching pretrained SAE.
+
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]}, node distance=3.8mm,
+box/.style={draw=black!55,rounded corners=2pt,align=center,minimum height=6mm,text width=52mm,inner sep=2pt},
+focus/.style={box,fill=blue!8}]
+\node[font=\small\bfseries] (a) {A. Gemma decoder layer 13};
+\node[box,below=of a] (x) {Incoming residual stream};
+\node[box,below=of x] (att) {Attention branch + input residual};
+\node[box,below=of att] (ff) {Feed-forward branch + residual};
+\node[focus,below=of ff] (raw) {\texttt{resid\_post}, 1,152 values per token};
+\draw[->] (x)--(att); \draw[->] (att)--(ff); \draw[->] (ff)--(raw);
+\node[font=\small\bfseries,right=22mm of a] (b) {B. Frozen Gemma Scope 2 SAE};
+\node[box,below=of b] (enc) {Linear encoder of the same residual};
+\node[box,below=of enc] (gate) {JumpReLU, learned thresholds};
+\node[focus,below=of gate] (latent) {Sparse latents, 16,384 values per token};
+\node[box,draw=orange!75!black,fill=orange!8,below=of latent] (rec) {Linear decoder reconstructs residual};
+\draw[->] (enc)--(gate); \draw[->] (gate)--(latent); \draw[->,orange!75!black,very thick] (latent)--(rec);
+\draw[->] (raw.east) -- ++(0.35,0) |- (enc.west);
+\end{tikzpicture}
+\caption{Both branches use prompt activations. Last-token probes read one vector. Mean32 probes average up to 32 final prompt-token vectors, with SAE encoding applied before averaging. The orange arrow marks the SAE reconstruction path.}
+\end{figure}
+For encoder preactivation $u_i$, JumpReLU outputs $u_i$ if $u_i>\theta_i$ and zero otherwise. The SAE learns its thresholds while training to reconstruct residual states from sparse latents \cite{jump}. The probes read the continuous encoder outputs. On train, 232 latent columns activate at least once for last-token features and 8,385 for mean32.
+
+\newpage
+\section*{Baselines}
+The majority-class baseline predicts the train failure frequency ($2465/6726$) for every example and therefore assigns the majority class at 0.5. The strong baseline is a Raw last-token MLP, following the use of final-prompt-token MLP probes for pre-generation correctness prediction \cite{afzal}. Its hidden widths are 128, 64, and 32 with ReLU, with dropout 0.15 after the first two hidden layers. It minimizes binary cross-entropy using AdamW. For each representation (Raw or SAE), we train three seeds and select each checkpoint by development AUROC. Each run divides features by train column maximum absolute values. The SAE MLP retains the 232 train-active columns.
+
+We also fit simple L2 logistic probes on both representations using two input windows. \emph{Last token} uses the final non-padding prompt vector. Mean32 takes the elementwise mean of the final $\min(32,T)$ prompt vectors, where $T$ is the number of non-padding prompt tokens. For SAE, each residual vector is encoded before averaging. We divide each feature by its train standard deviation and select $C$ by development AUROC. All four select $C=0.01$ from $\{0.01,0.1,1,10\}$. The last-token models use Newton-CG and keep all columns. The mean32 models use L-BFGS and retain train-active SAE columns.
+
+\section*{Test results}
+\begin{center}
+\small
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Model & Input window & Raw AUROC & SAE AUROC & SAE minus Raw [95\% CI]\\
+\midrule
+Logistic regression & Last token & 0.7690 & 0.7629 & $-0.0061$ [$-0.0261$, $+0.0131$]\\
+Logistic regression & Mean32 & 0.7580 & 0.6532 & $-0.1048$ [$-0.1353$, $-0.0753$]\\
+MLP & Last token & \textbf{0.7787} & 0.7510 & $-0.0277$ [$-0.0443$, $-0.0101$]\\
+\bottomrule
+\end{tabular}
+\end{center}
+MLP AUROC is averaged over seeds 5300, 5301, and 5302. Each confidence interval uses 2,000 paired bootstrap resamples of test questions with fixed trained models.
+
+The majority-class baseline assigns a constant score and achieves an AUROC of 0.5000.
+
+Raw features yield higher AUROC in all three comparisons. The intervals exclude zero for mean32 logistic and the last-token MLP, while the last-token logistic interval includes zero. This adds a pre-generation GSM8K example to Kantamneni et al.'s observation that SAE features offer no consistent advantage in downstream probing \cite{kantamneni}. Our comparison concerns this model, extraction layer, pooling choices, and failure definition.
+
+Raw MLP has the highest observed test AUROC. It scores $0.0097$ above the Raw last-token logistic probe. The two probes use different scaling conventions, so this comparison combines architecture and preprocessing. The mean32 and last-token logistic runs also differ in their solver and SAE column selection, limiting attribution to pooling alone.
+
+\small
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0.1em}
+\bibitem{afzal} Afzal et al. 2025. Knowing Before Saying: LLM Representations Encode Information About Chain-of-Thought Success Before Completion. \href{https://arxiv.org/abs/2505.24362v2}{arXiv:2505.24362}.
+\bibitem{kantamneni} Kantamneni et al. 2025. Are Sparse Autoencoders Useful? A Case Study in Sparse Probing. \href{https://proceedings.mlr.press/v267/kantamneni25a.html}{ICML}.
+\bibitem{jump} Rajamanoharan et al. 2024. Jumping Ahead: Improving Reconstruction Fidelity with JumpReLU Sparse Autoencoders. \href{https://arxiv.org/abs/2407.14435}{arXiv:2407.14435}.
+\end{thebibliography}
+\end{document}
