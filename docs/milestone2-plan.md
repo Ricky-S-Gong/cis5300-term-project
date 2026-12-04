@@ -69,11 +69,13 @@ Solve the problem step by step. End with Final answer: <number>.
 
 | 参数 | Logistic regression | MLP | LSTM |
 | --- | --- | --- | --- |
-| 结构 | L2 正则的线性分类器 | 单隐藏层 128，ReLU | 单层、单向，hidden size 128；末端状态接线性分类头 |
-| 优化 | 收敛求解，最多 2,000 iterations；检查收敛状态 | Adam，学习率 `1e-3`，weight decay `1e-4` | 同 MLP |
+| 结构 | L2 正则的线性分类器 | 末 token 实验采用 [MLP 建模方案](mlp-plan.md)和其中的 Colab notebook，隐藏层 128 → 64 → 32，ReLU。其他输入沿用单隐藏层 128，ReLU | 单层、单向，hidden size 128；末端状态接线性分类头 |
+| 优化 | 收敛求解，最多 2,000 iterations；检查收敛状态 | AdamW，学习率 `1e-3`，weight decay `1e-4` | Adam，学习率 `1e-3`，weight decay `1e-4` |
 | 训练量 | `C ∈ {0.01, 0.1, 1, 10}` | batch 64，最多 30 epochs | 同 MLP；显存不足时减 batch 并记录 |
 | 模型选择 | Dev AUROC 选 C | Dev AUROC early stopping，patience 5 | 同 MLP |
-| 随机种子 | 首轮 5300 | 首轮 5300；完成后可用 5301、5302 检查训练稳定性 | 同 MLP |
+| 随机种子 | 首轮 5300 | 固定 `[5300, 5301, 5302]` | 首轮 5300，可用 5301、5302 检查训练稳定性 |
+
+在末 token 的两组 MLP 实验中，每个 seed 分别独立训练 Raw-MLP 和 SAE-MLP，共 6 次。每次保留该次 dev failure AUROC 最高的 checkpoint，平分时取最早的 epoch。
 
 共同使用 train 拟合的逐维缩放，raw/SAE 均不中心化；SAE 必须**先编码，再做 probe 缩放**。序列缩放排除 padding。分类阈值先固定 0.5，保持自然类别比例。Raw/SAE 对照使用相同样本、调参预算和评测规则。训练 seed 与生成 seed 分开记录，greedy 换 seed 不算独立回答实验。
 
@@ -87,6 +89,10 @@ Solve the problem step by step. End with Final answer: <number>.
 | Probe classification accuracy | 按固定阈值判断“会错／会对”的准确率 |
 | 1B answer accuracy、错误比例 | 描述标签分布，与 probe 分类准确率分开报告 |
 | 解析失败率、截断率 | 检查标签是否受格式或输出上限影响 |
+
+Raw-MLP 和 SAE-MLP 分别在同一 test 集上逐 seed 计算 failure AUROC，各自报告三个 AUROC 的均值 ± 样本标准差（`ddof=1`）。比较两种表示时，先在每个 seed 内计算 ΔAUROC = AUROC(SAE-MLP) − AUROC(Raw-MLP)，再报告三个差值的均值。正值表示 SAE-MLP 的平均 AUROC 更高。
+
+该均值的 95% CI 使用题级配对 bootstrap（2,000 次，bootstrap seed 为 42）。每轮从 test 有放回地抽取与原集合等量的题目，六组预测共用同一组题目索引，遇到单一类别则重抽。每轮重算三个 seed 的配对 AUROC 差值并取均值，最后取这 2,000 个均值的第 2.5 和 97.5 百分位。区间反映固定这三个训练 seed 时测试题抽样带来的不确定性。
 
 课程要求的**多数类简单基线**单列：所有题预测 train 多数类，错误概率固定为 train 错误率。
 
