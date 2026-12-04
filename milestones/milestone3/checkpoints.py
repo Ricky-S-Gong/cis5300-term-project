@@ -46,6 +46,7 @@ def main() -> None:
     parser.add_argument("base", type=Path, help="Official SAE params.safetensors")
     parser.add_argument("workspace", type=Path)
     parser.add_argument("archive", type=Path)
+    parser.add_argument("--extra-only", action="store_true")
     parser.add_argument("--restore", nargs=2, type=Path, metavar=("PACKED", "MODEL"))
     args = parser.parse_args()
     pinned = "6be6fbfed9850588adb1826bcc9fc89551d9eaf573311e95b21307fd4a281cd5"
@@ -65,7 +66,13 @@ def main() -> None:
         restore(*args.restore, base)
         return
     selected = set(json.loads((args.workspace / "selection.json").read_text()))
-    for checkpoint in (args.workspace / "runs").glob("*/*/model.pt"):
+    if args.extra_only:
+        extra = set(json.loads((args.workspace / "extended-selection.json").read_text())) - selected
+        checkpoints = [args.workspace / "runs" / run / "model.pt" for run in sorted(extra)]
+        selected = extra
+    else:
+        checkpoints = sorted((args.workspace / "runs").glob("*/*/model.pt"))
+    for checkpoint in checkpoints:
         run = str(checkpoint.parent.relative_to(args.workspace / "runs"))
         target = args.archive / run / "model.pt.zst"
         if not target.is_file():

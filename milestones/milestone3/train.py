@@ -80,14 +80,14 @@ class Experiment(nn.Module):
         return self.probe(values / self.scale, lengths), reconstruction, l0
 
 
-def batches(data: tuple[list[dict], Tensor, Tensor], indices: Tensor, size: int):
-    """Yield batches with labels and tensors on the active GPU."""
+def batches(data: tuple[list[dict], Tensor, Tensor], indices: Tensor, size: int, device: torch.device):
+    """Yield batches with labels and tensors on the probe device."""
     rows, features, lengths = data
     for indices_batch in indices.split(size):
         yield (
-            features[indices_batch].cuda(),
-            lengths[indices_batch].cuda(),
-            torch.tensor([rows[i]["failure"] for i in indices_batch], device="cuda", dtype=torch.float32),
+            features[indices_batch].to(device),
+            lengths[indices_batch].to(device),
+            torch.tensor([rows[i]["failure"] for i in indices_batch], device=device, dtype=torch.float32),
         )
 
 
@@ -97,7 +97,7 @@ def evaluate(model: Experiment, data: tuple[list[dict], Tensor, Tensor], size: i
     probabilities = []
     mse_sum, l0_sum, positions = 0.0, 0.0, 0
     with torch.no_grad():
-        for values, lengths, _ in batches(data, torch.arange(len(data[0])), size):
+        for values, lengths, _ in batches(data, torch.arange(len(data[0])), size, model.scale.device):
             logits, mse, l0 = model(values, lengths)
             probabilities.extend(logits.sigmoid().cpu().tolist())
             count = int(lengths.sum())
@@ -121,7 +121,7 @@ def fit(args: argparse.Namespace, model: Experiment, train: tuple, dev: tuple) -
     scale = torch.zeros_like(model.scale)
     mse_sum, positions = 0.0, 0
     with torch.no_grad():
-        for values, lengths, _ in batches(train, torch.arange(n), args.batch_size):
+        for values, lengths, _ in batches(train, torch.arange(n), args.batch_size, model.scale.device):
             features, mse, _ = model.features(values, lengths)
             scale = torch.maximum(scale, features.abs().reshape(-1, len(scale)).amax(0))
             count = int(lengths.sum())
@@ -136,7 +136,7 @@ def fit(args: argparse.Namespace, model: Experiment, train: tuple, dev: tuple) -
     best_auc, best_epoch = -1.0, 0
     for epoch in range(1, args.epochs + 1):
         model.train()
-        for raw, lengths, target in batches(train, torch.randperm(n), args.batch_size):
+        for raw, lengths, target in batches(train, torch.randperm(n), args.batch_size, model.scale.device):
             optimizer.zero_grad(set_to_none=True)
             logits, mse, _ = model(raw, lengths)
             bce = nn.functional.binary_cross_entropy_with_logits(logits, target)
@@ -172,6 +172,7 @@ def main() -> None:
     parser.add_argument("--sae", type=Path)
     parser.add_argument("--epochs", type=int, default=30)
     parser.add_argument("--batch-size", type=int, default=64)
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda")
     parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
     if (args.window == "last32") != (args.head == "lstm"):
@@ -186,12 +187,13 @@ def main() -> None:
     if args.mode == "tuned" or (args.mode == "frozen" and args.window == "last32"):
         path = args.sae or hf_hub_download(SAE_REPO, SAE_FILE, revision=SAE_REVISION)
         sae = SAE(load_file(path))
-    model = Experiment(args, 16384 if sae is not None else data[1].shape[-1], sae).cuda()
+    model = Experiment(args, 16384 if sae is not None else data[1].shape[-1], sae).to(args.device)
     if train is not None:
-        config = {"torch": torch.__version__, "gpu": torch.cuda.get_device_name(), **vars(args)}
+        hardware = torch.cuda.get_device_name() if args.device == "cuda" else "CPU"
+        config = {"torch": torch.__version__, "hardware": hardware, **vars(args)}
         (args.output / "config.json").write_text(json.dumps(config, default=str, indent=2))
         fit(args, model, train, data)
-    model.load_state_dict(torch.load(args.output / "model.pt", map_location="cuda", weights_only=True))
+    model.load_state_dict(torch.load(args.output / "model.pt", map_location=args.device, weights_only=True))
     metrics, probabilities = evaluate(model, data, args.batch_size)
     metrics["trainable_parameters"] = sum(p.numel() for p in model.parameters() if p.requires_grad)
     write_predictions(args.output / f"{split}.csv", [row["id"] for row in data[0]], probabilities)

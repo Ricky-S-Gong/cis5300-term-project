@@ -41,7 +41,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("--gpus", required=True, help="Comma-separated GPU indices, up to five")
-    parser.add_argument("--stage", choices=("cached", "remaining", "all", "test"), required=True)
+    parser.add_argument("--stage", choices=("cached", "remaining", "all", "test", "extra"), required=True)
     parser.add_argument("--gemma", default="google/gemma-3-1b-it")
     args = parser.parse_args()
     workspace = args.workspace.resolve()
@@ -54,13 +54,20 @@ def main() -> None:
     results = workspace / "runs"
     results.mkdir(parents=True, exist_ok=True)
 
+    def cpu_run(run: Run, test: bool) -> bool:
+        if test:
+            config = results / run.directory / "config.json"
+            return json.loads(config.read_text()).get("device") == "cpu"
+        return run.head == "logistic" and run.mode != "tuned"
+
     def execute(run: Run, test: bool = False) -> None:
         out = results / run.directory
         out.mkdir(parents=True, exist_ok=True)
         split = "test" if test else "dev"
         if (out / f"{split}.json").exists():
             return
-        device = available.get()
+        on_cpu = cpu_run(run, test)
+        device = "" if on_cpu else available.get()
         try:
             command = [
                 sys.executable, "-u", str(HERE / "train.py"),
@@ -69,10 +76,12 @@ def main() -> None:
                 "--output", str(out), "--mode", run.mode,
                 "--window", run.window, "--head", run.head,
                 "--seed", str(run.seed), "--weight", str(run.weight),
+                "--device", "cpu" if on_cpu else "cuda",
             ]
             if (workspace / "sae.safetensors").is_file():
                 command.extend(("--sae", str(workspace / "sae.safetensors")))
-            print(f"GPU {device} starts {split} {run.directory}", flush=True)
+            hardware = "CPU" if on_cpu else f"GPU {device}"
+            print(f"{hardware} starts {split} {run.directory}", flush=True)
             with (out / f"{split}.log").open("a") as log:
                 process = subprocess.Popen(
                     command + (["--test"] if test else []),
@@ -85,11 +94,12 @@ def main() -> None:
                 if code:
                     raise RuntimeError(f"Run failed, see {out / (split + '.log')}")
         finally:
-            available.put(device)
+            if not on_cpu:
+                available.put(device)
 
     def execute_group(runs: list[Run], test: bool = False) -> None:
-        with ThreadPoolExecutor(max_workers=len(devices)) as pool:
-            futures = [pool.submit(execute, run, test) for run in runs]
+        with ThreadPoolExecutor(max_workers=len(devices)) as pool, ThreadPoolExecutor(max_workers=2) as cpu_pool:
+            futures = [(cpu_pool if cpu_run(run, test) else pool).submit(execute, run, test) for run in runs]
             for future in futures:
                 future.result()
 
@@ -138,12 +148,16 @@ def main() -> None:
         cached_jobs += [run for run in search if run.window == "last"]
         sequence_jobs = [run for run in remaining + search if run.window != "last"]
         failures = []
-        with ThreadPoolExecutor(max_workers=len(devices) + (args.stage == "all")) as pool:
+        with (
+            ThreadPoolExecutor(max_workers=len(devices) + (args.stage == "all")) as pool,
+            ThreadPoolExecutor(max_workers=2) as cpu_pool,
+        ):
             pending = {}
             if args.stage == "all":
                 pending[pool.submit(prepare_sequences)] = None
             for run in cached_jobs + (sequence_jobs if args.stage == "remaining" else []):
-                pending[pool.submit(execute, run)] = run
+                executor = cpu_pool if cpu_run(run, False) else pool
+                pending[executor.submit(execute, run)] = run
             submitted = set()
             while pending:
                 done, _ = wait(pending, return_when=FIRST_COMPLETED)
@@ -173,6 +187,20 @@ def main() -> None:
             return
     chosen = [run for setting in SETTINGS for run in choose(*setting)]
     selected = cached + remaining + chosen
+    if args.stage == "extra":
+        if json.loads((workspace / "selection.json").read_text()) != [run.directory for run in selected]:
+            raise ValueError("Saved selection differs from current dev runs")
+        extra = [
+            Run(run.mode, run.window, run.head, seed, run.weight)
+            for run in selected if run.seed == 5300
+            for seed in (5303, 5304)
+        ]
+        execute_group(extra)
+        execute_group(extra, test=True)
+        (workspace / "extended-selection.json").write_text(
+            json.dumps([run.directory for run in selected + extra], indent=2),
+        )
+        return
     if args.stage in ("remaining", "all"):
         (workspace / "selection.json").write_text(json.dumps([run.directory for run in selected], indent=2))
     else:

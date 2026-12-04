@@ -82,20 +82,39 @@ def bootstrap(y: np.ndarray, comparisons: list[tuple[np.ndarray, np.ndarray]]) -
         if len(np.unique(y[index])) == 2:
             draws.append(index)
 
-    def aucs(samples: np.ndarray, target: np.ndarray) -> np.ndarray:
-        return np.array([roc_auc_score(target, row) for row in samples])
+    multiplicity = np.zeros((len(draws), len(y)), dtype=np.int16)
+    np.add.at(multiplicity, (np.arange(len(draws))[:, None], np.array(draws)), 1)
+    cached = {}
+
+    def aucs(samples: np.ndarray) -> tuple[np.ndarray, float]:
+        key = id(samples)
+        if key not in cached:
+            estimates = []
+            for row in samples:
+                order = np.argsort(row)
+                weights = multiplicity[:, order]
+                cuts = np.concatenate(([0], np.flatnonzero(np.diff(row[order])) + 1))
+                positive = np.add.reduceat(weights * y[order], cuts, axis=1)
+                negative = np.add.reduceat(weights * (1 - y[order]), cuts, axis=1)
+                wins = (positive * (np.cumsum(negative, axis=1) - 0.5 * negative)).sum(1)
+                estimates.append(wins / (positive.sum(1) * negative.sum(1)))
+            cached[key] = (np.mean(estimates, axis=0), mean(roc_auc_score(y, row) for row in samples))
+        return cached[key]
 
     contrasts = []
     for first, second in comparisons:
-        values = [float(aucs(first[:, ix], y[ix]).mean() - aucs(second[:, ix], y[ix]).mean()) for ix in draws]
-        point = float(aucs(first, y).mean() - aucs(second, y).mean())
-        contrasts.append([point, *np.percentile(values, [2.5, 97.5]).tolist()])
+        first_draws, first_point = aucs(first)
+        second_draws, second_point = aucs(second)
+        contrasts.append([first_point - second_point,
+                          *np.percentile(first_draws - second_draws, [2.5, 97.5]).tolist()])
     return contrasts
 
 
-def summarize(workspace: Path, split: str) -> None:
+def summarize(workspace: Path, split: str, extended: bool = False) -> None:
     groups = defaultdict(list)
-    selected = json.loads((workspace / "selection.json").read_text())
+    selection = "extended-selection.json" if extended else "selection.json"
+    prefix = "five-seed-" if extended else ""
+    selected = json.loads((workspace / selection).read_text())
     for run in selected:
         key = run.split("/")[0]
         groups[key].append(workspace / "runs" / run / f"{split}.json")
@@ -115,7 +134,7 @@ def summarize(workspace: Path, split: str) -> None:
     )
     if len(main) != 15:
         raise ValueError(f"Expected 15 primary probes, found {len(main)}")
-    output = workspace / ("ranking.json" if split == "dev" else "results.json")
+    output = workspace / (prefix + ("ranking.json" if split == "dev" else "results.json"))
     winner = (main[0]["probe"] if split == "dev" else
               json.loads((workspace / "ranking.json").read_text())["winner"])
     output.write_text(json.dumps({"winner": winner, "rows": table}, indent=2))
@@ -134,12 +153,12 @@ def summarize(workspace: Path, split: str) -> None:
             ]
             samples[key] = np.array([[row[item] for item in gold] for row in predictions])
         bounds = bootstrap(np.array(list(gold.values())), [(samples[a], samples[b]) for a, b in names])
-        (workspace / "contrasts.json").write_text(json.dumps([
+        (workspace / f"{prefix}contrasts.json").write_text(json.dumps([
             {"first": a, "second": b, "delta": point, "ci95": [low, high]}
             for (a, b), (point, low, high) in zip(names, bounds, strict=True)
         ], indent=2))
     fields = tuple(dict.fromkeys(key for row in table for key in row))
-    with (workspace / f"{split}-summary.csv").open("w", newline="") as stream:
+    with (workspace / f"{prefix}{split}-summary.csv").open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fields)
         writer.writeheader()
         writer.writerows(table)
@@ -149,11 +168,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("workspace", type=Path)
     parser.add_argument("action", choices=("recover", "dev", "test"))
+    parser.add_argument("--extended", action="store_true")
     args = parser.parse_args()
     if args.action == "recover":
         recover(args.workspace)
     else:
-        summarize(args.workspace, args.action)
+        summarize(args.workspace, args.action, args.extended)
 
 
 if __name__ == "__main__":
