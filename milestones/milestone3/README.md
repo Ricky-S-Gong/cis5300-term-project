@@ -37,3 +37,10 @@ python milestones/milestone3/checkpoints.py "$M3_WORKSPACE/sae.safetensors" "$M3
 ```
 
 Run `train.py --test` with the representation, window, head, and other arguments from the recovered run's `config.json` to reproduce its predictions.
+
+The [Milestone 3 Drive directory](https://drive.google.com/drive/folders/1wZKYyyGSIEEW-oMQglggG_Tj1nWTnClW) contains the predictions, metric summaries, paired intervals, and packed checkpoints. For split checkpoint archives, download all files sharing the same `.tar.part-` prefix and concatenate them in suffix order before extracting.
+
+```sh
+cat tuned-last32-lstm-checkpoints.tar.part-* > tuned-last32-lstm-checkpoints.tar
+tar -xf tuned-last32-lstm-checkpoints.tar
+```
