@@ -10,7 +10,7 @@ The router scores the prompt after the first Hugging Face forward pass and befor
 
 The project uses the existing M3 virtual environment (PyTorch 2.6.0+cu124 and Transformers 4.56.2), CUDA, and an A100. Point the command at the M3 workspace and the two local model directories. The M3 workspace must include both input archives and the paths in the M3 dev lock. The 1B revision is `dcc83ea841ab6100d6b47a070329e1ba4cf78752`. The 4B official revision is `093f9f388b31de276ce2de164bdc2081324b9767`. Spruce uses a pinned Unsloth mirror at `bf46152c47f5dd20b896357cb51abc4c03b8ee8c` with the same two official Git LFS weight pointers. Record mirror provenance as `source.json` inside the local model directory.
 
-Run from the separate M4 workspace. Set `ROUTING` to the absolute path of this directory in the synced repository. The pilot commands use batch size 8. The launcher checks that pilot artifacts exist and the listed GPUs have no CUDA compute processes before each stage.
+Run from the separate M4 workspace. Set `ROUTING` to the absolute path of this directory in the synced repository. The initial pilot commands use batch size 8. A second pilot run on dev with `--batch-size 24` and `--output "$M4_OUTPUT/test-batch-pilot"` for each model can qualify a larger offline test batch. The lock records the dev and test batch sizes separately and verifies that the remaining generation settings match. The launcher checks that pilot artifacts exist and the listed GPUs have no CUDA compute processes before each stage.
 
 ```bash
 export ROUTING=/path/to/repo/milestones/milestone4/routing

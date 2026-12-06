@@ -71,6 +71,10 @@ def verify_inputs(workspace: Path, lock: dict) -> None:
 def run_generation(args: argparse.Namespace, parser: AnswerParser) -> None:
     """Do one model-only pass, with atomic per-question generation rows."""
     locked = check_lock(args.output) if args.split == "test" else None
+    if args.batch_size is None:
+        args.batch_size = (
+            locked["generation"][args.model]["batch_size"] if locked else 8
+        )
     if not 0 <= args.shard < args.shards or args.batch_size < 1:
         raise ValueError("Invalid shard or batch size")
     if locked:
@@ -158,6 +162,8 @@ def pilot(args: argparse.Namespace, parser: AnswerParser) -> None:
         "generation": profile(model, parser, args.batch_size),
         "n": len(items),
         "seconds": seconds,
+        "completion_tokens": sum(len(tokens) for tokens, _ in generated),
+        "max_completion_tokens": max(len(tokens) for tokens, _ in generated),
     }
     if probes:
         plain, _, _ = model.generate(items)
@@ -210,6 +216,20 @@ def pilot(args: argparse.Namespace, parser: AnswerParser) -> None:
             raise ValueError(
                 f"Pilot scores differ from M3 dev by up to {max(differences):.6g}"
             )
+    elif args.batch_size > 8:
+        summary["singleton"] = []
+        for index in (0, 1):
+            single, _, _ = model.generate([items[index]])
+            summary["singleton"].append(
+                {
+                    "id": items[index]["id"],
+                    "batched_vs_single": single == [generated[index]],
+                }
+            )
+        if not all(row["batched_vs_single"] for row in summary["singleton"]):
+            raise ValueError(
+                "4B test-batch pilot disagrees with singleton greedy tokens"
+            )
     atomic_json(args.output / f"pilot-{args.model}.json", summary)
     print(json.dumps(summary, indent=2), flush=True)
 
@@ -223,13 +243,35 @@ def lock_thresholds(args: argparse.Namespace) -> None:
     for model in ("1b", "4b"):
         pilot_result = json.loads((args.output / f"pilot-{model}.json").read_text())
         profiles[model] = pilot_result["generation"]
+    dev_profile = profiles["1b"]
+    test_pilots = args.output / "test-batch-pilot"
+    if test_pilots.is_dir():
+        for model in profiles:
+            alternative = json.loads((test_pilots / f"pilot-{model}.json").read_text())
+            production = alternative["generation"]
+            if {**production, "batch_size": profiles[model]["batch_size"]} != profiles[
+                model
+            ]:
+                raise ValueError(
+                    f"{model} test-batch pilot changed generation settings beyond batch size"
+                )
+            if alternative["n"] != production["batch_size"]:
+                raise ValueError(f"Incomplete test-batch pilot for {model}")
+            if model == "1b" and (
+                not alternative["cache_token_parity"]
+                or not all(row["matches_label"] for row in alternative["comparisons"])
+            ):
+                raise ValueError(
+                    "1B test-batch pilot must reproduce the M2 pilot labels"
+                )
+            profiles[model] = production
     items = read_items(args.m3, "dev")
     cached = rows_by_id(args.output / "dev/1b")
     if cached.keys() != {row["id"] for row in items}:
         raise ValueError("Dev 1B generation cache must cover the full original split")
     manifests = list(args.output.glob("dev-1b-profile-*.json"))
     if not manifests or any(
-        json.loads(path.read_text()) != profiles["1b"] for path in manifests
+        json.loads(path.read_text()) != dev_profile for path in manifests
     ):
         raise ValueError("Dev generation differs from the successful pilot")
     m2_agreement = {
@@ -312,6 +354,7 @@ def lock_thresholds(args: argparse.Namespace) -> None:
         "seeds": SEEDS,
         "probes": PROBES,
         "generation": profiles,
+        "dev_generation": dev_profile,
         "m2_data_sha256": digest(with_m2),
         "prompts_sha256": digest(args.m3 / "cis5300-m3-prompts.archive"),
         "pos_weight": probes.pos_weight,
@@ -342,7 +385,7 @@ def main() -> None:
     cli.add_argument("--large", type=Path, required=True)
     cli.add_argument("--model", choices=("1b", "4b"), default="1b")
     cli.add_argument("--split", choices=("dev", "test"), default="dev")
-    cli.add_argument("--batch-size", type=int, default=8)
+    cli.add_argument("--batch-size", type=int)
     cli.add_argument("--shard", type=int, default=0)
     cli.add_argument("--shards", type=int, default=1)
     args = cli.parse_args()
@@ -351,6 +394,8 @@ def main() -> None:
     if args.stage == "lock":
         lock_thresholds(args)
     elif args.stage == "pilot":
+        if args.batch_size is None:
+            args.batch_size = 8
         pilot(args, parser)
     elif args.stage == "generate":
         run_generation(args, parser)
