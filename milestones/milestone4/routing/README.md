@@ -1,5 +1,7 @@
 # GSM8K routing from Gemma 3 1B IT to 4B IT
 
+See [the completed experiment results](RESULTS.md) for the accuracy, paired comparisons and online measurements.
+
 The three fixed M3 probes are Raw Mean32 + MLP (dev AUROC winner), Raw Last + MLP (reported test AUROC winner), and Tuned SAE Last + logistic (reported test accuracy winner, λ = 10). The experiment reuses seeds 5300–5304 and the original 6,726 / 747 / 1,319 GSM8K split. M2 and M3 already evaluated the GSM8K test split. The 10%, 25%, and 50% targets, comparisons, and inference configuration are fixed before running the routing test.
 
 Each model gets the original user prompt and its own chat template. Greedy generation ends at EOS or 2,048 new tokens. The verified parser bundled in the M2 archive scores the response with exact numeric comparison. An unparseable output counts as incorrect. Layer 13 (zero-indexed) supplies the last or mean of the last 32 valid prompt states. The trained SAE contributes only the JumpReLU encoder. M3's train-fitted scaling and positive-class prior correction are applied once.

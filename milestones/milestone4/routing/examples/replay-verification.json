@@ -1,0 +1,29 @@
+{
+  "verified_tables": [
+    "test-summary.csv",
+    "test-per-seed.csv",
+    "test-paired-bootstrap.csv",
+    "timing-summary.csv"
+  ],
+  "verified_appledouble_metadata_hashes": {
+    "._inference.py": "27bdf98522b370b4bede2b2b065763c4c03bc7a69b53f140baec90517eec93d7",
+    "._protocol.py": "27bdf98522b370b4bede2b2b065763c4c03bc7a69b53f140baec90517eec93d7",
+    "._run.py": "27bdf98522b370b4bede2b2b065763c4c03bc7a69b53f140baec90517eec93d7"
+  },
+  "sample": {
+    "id": "gsm8k-test-00004",
+    "strategy": "raw-mean32-mlp",
+    "budget_pct": 25,
+    "seed": 5300,
+    "model": "4b",
+    "correct": true,
+    "risk": 0.5422239709454978
+  },
+  "threshold": {
+    "probability": 0.49548255645848194,
+    "tie": "4aa81c58ed9bb839183d191bc027b13d3cd1b20945ce51741e39ba419602e172",
+    "dev_calls": 187
+  },
+  "parsed_answer": "20",
+  "gold_answer": "20"
+}
