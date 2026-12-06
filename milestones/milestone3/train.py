@@ -1,23 +1,19 @@
-"""Fit or score a Milestone 3 failure probe."""
+"""Train or evaluate one balanced M3 probe."""
 
 import argparse
 import json
 from pathlib import Path
-import sys
 from zipfile import ZipFile
 
 import numpy as np
 import torch
-from torch import Tensor, nn
 from huggingface_hub import hf_hub_download
 from safetensors.torch import load_file
+from torch import Tensor, nn
 
 from models import Probe, SAE
 from prepare import SAE_FILE, SAE_REPO, SAE_REVISION, SPLITS
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "milestone2"))
-from baseline_io import write_predictions
-from score import score
+from results import digest, score, write_predictions
 
 
 def read_split(args: argparse.Namespace, split: str) -> tuple[list[dict], Tensor, Tensor]:
@@ -118,6 +114,10 @@ def evaluate(model: Experiment, data: tuple[list[dict], Tensor, Tensor], size: i
 def fit(args: argparse.Namespace, model: Experiment, train: tuple, dev: tuple) -> None:
     """Fit train-only scaling and keep the first checkpoint with best dev AUROC."""
     n = len(train[0])
+    n_failure = sum(row["failure"] for row in train[0])
+    n_success = n - n_failure
+    pos_weight = model.scale.new_tensor(n_success / n_failure)
+    class_weight_scale = n / (2 * n_success)
     scale = torch.zeros_like(model.scale)
     mse_sum, positions = 0.0, 0
     with torch.no_grad():
@@ -139,7 +139,9 @@ def fit(args: argparse.Namespace, model: Experiment, train: tuple, dev: tuple) -
         for raw, lengths, target in batches(train, torch.randperm(n), args.batch_size, model.scale.device):
             optimizer.zero_grad(set_to_none=True)
             logits, mse, _ = model(raw, lengths)
-            bce = nn.functional.binary_cross_entropy_with_logits(logits, target)
+            bce = class_weight_scale * nn.functional.binary_cross_entropy_with_logits(
+                logits, target, pos_weight=pos_weight,
+            )
             loss = mse / normalizer + args.weight * bce if model.tuned else bce
             if not torch.isfinite(loss):
                 raise ValueError("Non-finite training loss")
@@ -174,9 +176,17 @@ def main() -> None:
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cuda")
     parser.add_argument("--test", action="store_true")
+    parser.add_argument("--selection-lock", type=Path)
     args = parser.parse_args()
     if (args.window == "last32") != (args.head == "lstm"):
         parser.error("last32 and lstm must be used together")
+    if args.test:
+        if args.selection_lock is None or not args.selection_lock.is_file():
+            parser.error("Test requires a dev selection lock")
+        lock = json.loads(args.selection_lock.read_text())
+        selected = [run for run in lock["runs"] if run["path"] == str(args.output)]
+        if len(selected) != 1 or digest(args.output / "model.pt") != selected[0]["checkpoint_sha256"]:
+            parser.error("Checkpoint is absent from or differs from the dev selection lock")
     torch.manual_seed(args.seed)
     torch.set_float32_matmul_precision("high")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -191,6 +201,9 @@ def main() -> None:
     if train is not None:
         hardware = torch.cuda.get_device_name() if args.device == "cuda" else "CPU"
         config = {"torch": torch.__version__, "hardware": hardware, **vars(args)}
+        n_failure = sum(row["failure"] for row in train[0])
+        n_success = len(train[0]) - n_failure
+        config.update(n_train_failure=n_failure, n_train_success=n_success, pos_weight=n_success / n_failure)
         (args.output / "config.json").write_text(json.dumps(config, default=str, indent=2))
         fit(args, model, train, data)
     model.load_state_dict(torch.load(args.output / "model.pt", map_location=args.device, weights_only=True))

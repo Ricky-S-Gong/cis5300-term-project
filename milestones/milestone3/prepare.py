@@ -1,4 +1,4 @@
-"""Extract ordered Last32 prompt activations and verify against the M2 cache."""
+"""Extract and verify ordered Last32 prompt activations."""
 
 import argparse
 import json
@@ -7,6 +7,12 @@ import tarfile
 from zipfile import ZipFile
 
 import numpy as np
+import torch
+from huggingface_hub import hf_hub_download
+from safetensors.torch import load_file
+
+from models import SAE
+
 
 MODEL = "google/gemma-3-1b-it"
 MODEL_REVISION = "dcc83ea841ab6100d6b47a070329e1ba4cf78752"
@@ -29,12 +35,7 @@ def load_questions(path: Path) -> dict[str, str]:
 
 
 def main() -> None:
-    import torch
-    from huggingface_hub import hf_hub_download
-    from safetensors.torch import load_file
     from transformers import AutoModelForCausalLM, AutoTokenizer
-
-    from models import SAE
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
@@ -44,7 +45,12 @@ def main() -> None:
     parser.add_argument("--sae", type=Path)
     parser.add_argument("--batch-size", type=int, default=32)
     parser.add_argument("--validate-only", action="store_true")
+    parser.add_argument("--test-only", action="store_true")
+    parser.add_argument("--selection-lock", type=Path)
     args = parser.parse_args()
+    if args.test_only and (args.selection_lock is None or not args.selection_lock.is_file()):
+        parser.error("Test feature extraction requires a dev selection lock")
+    requested = ("test",) if args.test_only else ("train", "dev")
     questions = load_questions(args.prompts)
     args.output.mkdir(parents=True, exist_ok=True)
     revision = MODEL_REVISION if args.model == MODEL else None
@@ -60,7 +66,8 @@ def main() -> None:
         lambda module, inputs, output: captured.append(output[0] if isinstance(output, tuple) else output),
     )
     with ZipFile(args.archive) as archive, torch.inference_mode():
-        for split, count in SPLITS.items():
+        for split in requested:
+            count = SPLITS[split]
             ids = [json.loads(line) for line in archive.read(f"{split}/ids.jsonl").splitlines()]
             labels = [json.loads(line) for line in archive.read(f"{split}/labels.jsonl").splitlines()]
             if len(ids) != count or len(set(ids)) != count or [row["id"] for row in labels] != ids:

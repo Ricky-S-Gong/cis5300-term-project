@@ -1,23 +1,56 @@
-"""Recover M2 predictions, rank probes on dev, and summarize locked test results."""
+"""Score M3 probabilities and calculate paired test AUROC differences."""
 
 import argparse
-from collections import defaultdict
 import csv
-import importlib
+import hashlib
 import json
+import math
 from pathlib import Path
-from statistics import mean, stdev
-import sys
+from statistics import mean
 from zipfile import ZipFile
 
 import numpy as np
-from sklearn.metrics import roc_auc_score
+from sklearn.metrics import average_precision_score, roc_auc_score
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "milestone2"))
-from baseline_io import read_split_features, write_predictions
-from score import read_csv, score
 
-METRICS = ("failure_auroc", "failure_ap", "brier", "accuracy")
+def read_csv(path, field, convert):
+    with open(path, newline="", encoding="utf-8") as stream:
+        rows = csv.DictReader(stream)
+        if not {"id", field}.issubset(rows.fieldnames or []):
+            raise ValueError(f"{path} requires id and {field} columns")
+        values = {}
+        for row in rows:
+            key = row["id"]
+            if not key or key in values:
+                raise ValueError(f"Empty or duplicate ID in {path}: {key!r}")
+            values[key] = convert(row[field])
+    return values
+
+
+def score(predictions, gold):
+    if predictions.keys() != gold.keys():
+        raise ValueError("Prediction and gold IDs must match exactly")
+    targets = list(gold.values())
+    scores = [predictions[key] for key in gold]
+    if set(targets) != {0, 1}:
+        raise ValueError("Gold must contain both classes and only binary labels")
+    if any(not math.isfinite(p) or not 0 <= p <= 1 for p in scores):
+        raise ValueError("Failure probabilities must be finite and in [0, 1]")
+    pairs = list(zip(targets, scores))
+    return {
+        "n": len(targets),
+        "failure_auroc": roc_auc_score(targets, scores),
+        "failure_ap": average_precision_score(targets, scores),
+        "brier": sum((p - y) ** 2 for y, p in pairs) / len(pairs),
+        "accuracy": sum((p >= 0.5) == y for y, p in pairs) / len(pairs),
+    }
+
+
+def write_predictions(path, ids, scores):
+    with open(path, "w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(("id", "p_failure"))
+        writer.writerows(zip(ids, scores, strict=True))
 
 
 def labels(archive: Path, split: str) -> tuple[dict[str, int], dict[str, int]]:
@@ -27,50 +60,6 @@ def labels(archive: Path, split: str) -> tuple[dict[str, int], dict[str, int]]:
         {row["id"]: row["failure"] for row in rows},
         {row["id"]: row["failure"] for row in rows if row.get("parse_ok")},
     )
-
-
-def score_predictions(csv_path: Path, gold: dict, parsed: dict) -> dict:
-    predicted = read_csv(csv_path, "p_failure", float)
-    result = score(predicted, gold)
-    result["parsed_auroc"] = score({key: predicted[key] for key in parsed}, parsed)["failure_auroc"]
-    return result
-
-
-def recover(workspace: Path) -> None:
-    """Score the original M2 checkpoints on dev and verify their saved test scores."""
-    simple = importlib.import_module("simple-baseline")
-    strong = importlib.import_module("strong-baseline")
-    archive = workspace / "cis5300-m3-data.archive"
-    artifacts = workspace / "cis5300-m3-baselines"
-    examples = Path(simple.__file__).parent / "examples"
-    for split in ("dev", "test"):
-        gold, parsed = labels(archive, split)
-        for mode, original in (("raw", "raw"), ("frozen", "sae")):
-            for window, head in (("last", "logistic"), ("mean32", "logistic"), ("last", "mlp")):
-                ids, features = read_split_features(archive, original, window, split)
-                seeds = (5300, 5301, 5302) if head == "mlp" else (5300,)
-                for seed in seeds:
-                    target = workspace / "baselines" / f"{mode}-{window}-{head}" / str(seed)
-                    target.mkdir(exist_ok=True, parents=True)
-                    if head == "mlp":
-                        scores = strong.predict_mlp(features, original, seed, artifacts / "mlp")
-                        expected = examples / f"{original}_mlp_{seed}.csv"
-                    else:
-                        scores = simple.predict_logistic(features, original, window, artifacts / window)
-                        expected = examples / f"{original}_{window}_logistic.csv"
-                    csv_path = target / f"{split}.csv"
-                    write_predictions(csv_path, ids, scores.tolist())
-                    result = score_predictions(csv_path, gold, parsed)
-                    if split == "test":
-                        published = score_predictions(expected, gold, parsed)
-                        if any(abs(published[key] - result[key]) > 1e-4 for key in METRICS):
-                            raise ValueError(f"M2 checkpoint does not reproduce {expected.name}: {result}")
-                    result["trainable_parameters"] = features.shape[-1] + 1
-                    if head == "mlp":
-                        with np.load(artifacts / "mlp" / f"{original}-preprocessing.npz") as preprocessing:
-                            width = len(preprocessing["columns"])
-                        result["trainable_parameters"] = 128 * (width + 1) + 64 * 129 + 32 * 65 + 33
-                    (target / f"{split}.json").write_text(json.dumps(result, indent=2))
 
 
 def bootstrap(y: np.ndarray, comparisons: list[tuple[np.ndarray, np.ndarray]]) -> list:
@@ -110,70 +99,34 @@ def bootstrap(y: np.ndarray, comparisons: list[tuple[np.ndarray, np.ndarray]]) -
     return contrasts
 
 
-def summarize(workspace: Path, split: str, extended: bool = False) -> None:
-    groups = defaultdict(list)
-    selection = "extended-selection.json" if extended else "selection.json"
-    prefix = "five-seed-" if extended else ""
-    selected = json.loads((workspace / selection).read_text())
-    for run in selected:
-        key = run.split("/")[0]
-        groups[key].append(workspace / "runs" / run / f"{split}.json")
-    table = []
-    for key, files in groups.items():
-        rows = [json.loads(file.read_text()) for file in sorted(files)]
-        row = {"probe": key, "seeds": len(rows), "n": rows[0]["n"]}
-        for metric in (*METRICS, "parsed_auroc", "reconstruction_mse", "mean_l0", "trainable_parameters"):
-            if all(metric in item for item in rows):
-                row[metric] = mean(item[metric] for item in rows)
-                if metric == "failure_auroc" and len(rows) > 1:
-                    row["auroc_sd"] = stdev(item[metric] for item in rows)
-        table.append(row)
-    main = sorted(
-        table,
-        key=lambda row: (-row["failure_auroc"], row["brier"], row["trainable_parameters"]),
-    )
-    if len(main) != 15:
-        raise ValueError(f"Expected 15 primary probes, found {len(main)}")
-    output = workspace / (prefix + ("ranking.json" if split == "dev" else "results.json"))
-    winner = (main[0]["probe"] if split == "dev" else
-              json.loads((workspace / "ranking.json").read_text())["winner"])
-    output.write_text(json.dumps({"winner": winner, "rows": table}, indent=2))
-    if split == "test":
-        gold, _ = labels(workspace / "cis5300-m3-data.archive", split)
-        names = [(f"tuned-{window}-{head}", f"{mode}-{window}-{head}")
-                 for window, head in (("last", "logistic"), ("last", "mlp"), ("mean32", "logistic"),
-                                      ("mean32", "mlp"), ("last32", "lstm"))
-                 for mode in ("raw", "frozen")]
-        names += [(f"{mode}-mean32-mlp", f"{mode}-last-mlp") for mode in ("raw", "frozen", "tuned")]
-        names += [(f"{mode}-last32-lstm", f"{mode}-mean32-mlp") for mode in ("raw", "frozen", "tuned")]
-        samples = {}
-        for key, files in groups.items():
-            predictions = [
-                read_csv(file.with_suffix(".csv"), "p_failure", float) for file in sorted(files)
-            ]
-            samples[key] = np.array([[row[item] for item in gold] for row in predictions])
-        bounds = bootstrap(np.array(list(gold.values())), [(samples[a], samples[b]) for a, b in names])
-        (workspace / f"{prefix}contrasts.json").write_text(json.dumps([
-            {"first": a, "second": b, "delta": point, "ci95": [low, high]}
-            for (a, b), (point, low, high) in zip(names, bounds, strict=True)
-        ], indent=2))
-    fields = tuple(dict.fromkeys(key for row in table for key in row))
-    with (workspace / f"{prefix}{split}-summary.csv").open("w", newline="") as stream:
-        writer = csv.DictWriter(stream, fields)
-        writer.writeheader()
-        writer.writerows(table)
+def digest(path):
+    sha = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            sha.update(chunk)
+    return sha.hexdigest()
+
+
+def atomic_json(path, value):
+    temp = path.with_suffix(".partial")
+    temp.write_text(json.dumps(value, indent=2) + "\n")
+    temp.replace(path)
 
 
 def main() -> None:
+    """Score stored prior-adjusted probabilities at an explicit threshold."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("workspace", type=Path)
-    parser.add_argument("action", choices=("recover", "dev", "test"))
-    parser.add_argument("--extended", action="store_true")
+    parser.add_argument("predictions", type=Path)
+    parser.add_argument("gold", type=Path)
+    parser.add_argument("--threshold", type=float, default=0.5)
     args = parser.parse_args()
-    if args.action == "recover":
-        recover(args.workspace)
-    else:
-        summarize(args.workspace, args.action, args.extended)
+    if not 0 <= args.threshold <= 1:
+        parser.error("--threshold must be in [0, 1]")
+    predictions = read_csv(args.predictions, "p_failure", float)
+    gold = read_csv(args.gold, "failure", int)
+    result = score(predictions, gold)
+    result["accuracy"] = mean((predictions[key] >= args.threshold) == label for key, label in gold.items())
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":

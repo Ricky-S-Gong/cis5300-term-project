@@ -1,61 +1,41 @@
-# Milestone 3 failure prediction
+# CIS 5300 Milestone 3 submission
 
-The M3 matrix pairs raw activations, frozen Gemma Scope 2 features, and an SAE fine-tuned on GSM8K failure labels with five input/head settings. The main task uses Gemma 3 1B IT prompt-only residual activations from layer 13. The labels and split membership come from the revised M2 archive. All 15 rows use the same train-only maximum-absolute scaling and AdamW head optimizer. Historical M2 checkpoints are recovered separately to verify previously reported metrics. A failure includes an incorrect numeric answer or an unparseable answer.
+- [One-page report](report.pdf) and [LaTeX source](main.tex) · [Overleaf project](https://www.overleaf.com/project/6b12f1e28d7a6b94ccff5486)
+- [Google Slides draft with presenter notes](https://docs.google.com/presentation/d/1jzw7_a4VsGwvJ6w0AtLrwmTQCIbpr0fPsiw29v63z0M/edit)
+- [Test results](examples/test-summary.csv) · [Paired test AUROC comparisons](examples/test-contrasts.json) · [Dev selection lock](examples/dev-lock.json)
 
-## Inputs
+## Extension summary
 
-Use Python 3.10 or later, PyTorch with CUDA, NumPy, scikit-learn 1.7.2, Transformers, safetensors, and huggingface-hub. Place these inputs in a persistent experiment directory outside the Git checkout.
+We extended the last-token baseline by comparing Mean32 and ordered Last32 probes on raw, frozen SAE, and task-tuned SAE inputs. We fine-tuned the SAE with normalized reconstruction error and balanced failure prediction, then evaluated 15 configurations over five seeds on GSM8K test. Raw Last + MLP achieved the highest test AUROC (0.7788), while tuned SAE Last + logistic achieved the highest test accuracy (0.7198).
 
-- Save the [M2 feature archive](https://drive.google.com/file/d/1M5vX78v6BFayLd7-CJeyHr_KNW_jWXWX/view) as `cis5300-m3-data.archive`.
-- Save the [original question archive](https://drive.google.com/file/d/1qSzlqdChgsf74QUKpKvuO18wimn2RehR/view) as `cis5300-m3-prompts.archive`.
-- Put the M2 last-token logistic, Mean32 logistic, and MLP checkpoints in `cis5300-m3-baselines/last`, `cis5300-m3-baselines/mean32`, and `cis5300-m3-baselines/mlp`, respectively. The original artifact links and preprocessing files are documented in the [M2 baseline guides](../milestone2/README.md).
+## Evaluation
+
+The test table averages five seeds per configuration. All heads were trained with balanced BCE. The positive-to-negative loss weight ratio is 4,261/2,465, computed solely from train labels. The probabilities in the bundled prediction CSVs already include the inverse odds correction for this training weight. Read the threshold from `examples/dev-lock.json` when computing report accuracy. The `results.py` scorer defaults to a 0.5 threshold and reproduces AUROC, AP, and Brier directly.
+
+Checkpoints were selected by dev AUROC. One threshold per configuration was selected to maximize mean dev accuracy across the five fitted seeds. The lock records fixed thresholds and checkpoint hashes. The test runner verifies these hashes before reading test. The test set is the same one used in earlier M2 and M3 evaluations.
 
 ## Reproduce
 
-From the repository root, set `M3_WORKSPACE` to the experiment directory and use GPU indices available on the host. This command launches independent experiments as devices become available. It extracts ordered features once and verifies them against the corresponding M2 cached features. An authenticated Hugging Face session can read the pinned Gemma 3 checkpoint. The optional `--gemma` path selects a local checkpoint and still requires feature parity with M2.
+Install PyTorch 2.6, NumPy, scikit-learn 1.7.2, Transformers 4.56.2, safetensors, and huggingface-hub. CUDA is needed for the neural and SAE-tuned fits. Raw and frozen logistic probes run on CPU.
+
+1. Save the [revised M2 features and labels](https://drive.google.com/file/d/1M5vX78v6BFayLd7-CJeyHr_KNW_jWXWX/view) and [question prompts](https://drive.google.com/file/d/1qSzlqdChgsf74QUKpKvuO18wimn2RehR/view) as `cis5300-m3-data.archive` and `cis5300-m3-prompts.archive` in your experiment workspace.
+2. Set `M3_WORKSPACE` to that directory. Copy `examples/extended-selection.json` there. It fixes the original dev-selected SAE loss weights and all run identifiers. Use `prepare.py` to generate train and dev ordered activations and obtain the Gemma Scope 2 checkpoint. Test activations are generated during the test stage after the checkpoint and threshold lock is verified. The model download requires a Hugging Face account with access. A compatible local checkpoint may be supplied with `--model`.
+3. Train and lock the dev choices first, then evaluate test.
+
+Run the commands from the directory containing this README (`milestones/milestone3/` in Git). The full [submission ZIP](https://drive.google.com/file/d/1rv_aOCFz7rIpHif7DvqJhkWd8TQYU5HY/view) also includes the per-question predictions used in the scoring example.
 
 ```sh
-python milestones/milestone3/results.py "$M3_WORKSPACE" recover
-python milestones/milestone3/matrix.py "$M3_WORKSPACE" --gpus 0,1,2,3,4 --stage all
-python milestones/milestone3/results.py "$M3_WORKSPACE" dev
-python milestones/milestone3/matrix.py "$M3_WORKSPACE" --gpus 0,1,2,3,4 --stage test
-python milestones/milestone3/results.py "$M3_WORKSPACE" test
+export M3_WORKSPACE=/path/to/experiment
+cp examples/extended-selection.json "$M3_WORKSPACE/"
+python prepare.py "$M3_WORKSPACE/cis5300-m3-data.archive" \
+  "$M3_WORKSPACE/cis5300-m3-prompts.archive" "$M3_WORKSPACE/sequences"
+python matrix.py "$M3_WORKSPACE" --stage dev --gpus 0,1,2,3,4
+python matrix.py "$M3_WORKSPACE" --stage test --gpus 0,1,2,3,4
 ```
 
-New raw and frozen logistic jobs use a separate two-worker CPU queue. Test replay uses the device recorded in the training configuration. The published M3 runs were trained and evaluated on A100s.
-
-Use `--stage cached` to train the vector-based raw and frozen probes and last-token SAE fine-tuning while ordered inputs are being prepared. Use `--stage remaining` after separately preparing the ordered data. A completed split has a metric JSON, a prediction CSV and, for training, a checkpoint. Relaunching the same stage skips completed runs. Preserve the original inputs and configuration when resuming.
-
-`ranking.json` records the dev-selected winner. `dev-summary.csv` and `test-summary.csv` contain AUROC, average precision, Brier score and accuracy at probability threshold 0.5. `contrasts.json` gives paired question-level AUROC differences and 95% bootstrap intervals. Classifier accuracy measures whether the probe predicted model failure correctly. The parsed-only AUROC is a secondary analysis.
-
-
-## Restore archived checkpoints
-
-Archived `model.pt.zst` files are losslessly compressed with Zstandard. The packing tool uses the pinned official SAE weights as a reference for SAE tensors. Install `zstd` and place the official `params.safetensors` at the path passed as the first argument. Extract the desired archived run directory, then restore the checkpoint into that run's matching output directory.
+To score an included test run, use its configuration threshold from the dev lock. This example uses the locked threshold for raw Last + MLP:
 
 ```sh
-python milestones/milestone3/checkpoints.py "$M3_WORKSPACE/sae.safetensors" "$M3_WORKSPACE" "$M3_WORKSPACE/packed" \
-  --restore /path/to/model.pt.zst /path/to/run/model.pt
+python results.py examples/runs/raw-last-mlp/seed-5300-lambda-1/test.csv \
+  examples/test_gold.csv --threshold 0.3940112297345716
 ```
-
-Run `train.py --test` with the representation, window, head, and other arguments from the recovered run's `config.json` to reproduce its predictions.
-
-The [Milestone 3 Drive directory](https://drive.google.com/drive/folders/1wZKYyyGSIEEW-oMQglggG_Tj1nWTnClW) contains the predictions, metric summaries, paired intervals, and packed checkpoints. For split checkpoint archives, download all files sharing the same `.tar.part-` prefix and concatenate them in suffix order before extracting.
-
-```sh
-cat tuned-last32-lstm-checkpoints.tar.part-* > tuned-last32-lstm-checkpoints.tar
-tar -xf tuned-last32-lstm-checkpoints.tar
-```
-
-
-## Additional seeds
-
-After locking the original model ranking and SAE loss weights, run the same configurations with seeds 5303 and 5304. These runs add a robustness comparison to the original three-seed analysis.
-
-```sh
-python milestones/milestone3/matrix.py "$M3_WORKSPACE" --gpus 0,1,2,3,4 --stage extra
-python milestones/milestone3/results.py "$M3_WORKSPACE" dev --extended
-python milestones/milestone3/results.py "$M3_WORKSPACE" test --extended
-```
-
-The extended summaries use the `five-seed-` filename prefix. Standard deviations describe the variation across fitted seeds. Paired 95% intervals resample questions while holding the fitted probes fixed.

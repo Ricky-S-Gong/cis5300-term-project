@@ -1,0 +1,701 @@
+{
+  "winner": "raw-mean32-mlp",
+  "thresholds": {
+    "frozen-last-logistic": 0.5058748510894976,
+    "frozen-last-mlp": 0.5282047406950292,
+    "frozen-last32-lstm": 0.5588214161202985,
+    "frozen-mean32-logistic": 0.5269188052104608,
+    "frozen-mean32-mlp": 0.4854995388299779,
+    "raw-last-logistic": 0.5718434759904613,
+    "raw-last-mlp": 0.3940112297345716,
+    "raw-last32-lstm": 0.5136651186985783,
+    "raw-mean32-logistic": 0.49147741939278694,
+    "raw-mean32-mlp": 0.5335679424603852,
+    "tuned-last-logistic": 0.5301108983774678,
+    "tuned-last-mlp": 0.44907106891551374,
+    "tuned-last32-lstm": 0.5589182547142828,
+    "tuned-mean32-logistic": 0.49183650148003566,
+    "tuned-mean32-mlp": 0.4700668182664345
+  },
+  "pos_weight": 1.7286004056795132,
+  "train_failures": 2465,
+  "train_successes": 4261,
+  "selection": "mean dev AUROC for model; mean dev accuracy for each shared threshold",
+  "runs": [
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last-logistic/seed-5300-lambda-1",
+      "mode": "frozen",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "2439ee08796ad5475f30d3fc372ec2d88e49b634c32ec29c7152a385a46faad9"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last-logistic/seed-5301-lambda-1",
+      "mode": "frozen",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "a44644f68691eeb823f6808620852bd22a57e87896e7c72da1a56ce0420ba449"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last-logistic/seed-5302-lambda-1",
+      "mode": "frozen",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "bd305b6a2c776db40ab662addace963f8e963ee3cbc9d6a6b8e851ad3343f8b8"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last-logistic/seed-5303-lambda-1",
+      "mode": "frozen",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "82fbd57b6e726129060d6431b2c3f1873c95c454c6f16fdc25e60521d750907d"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last-logistic/seed-5304-lambda-1",
+      "mode": "frozen",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "d8d98762565ec16a77aeb791f5c09f0542c83644c015e321d2c64d39f3f1b630"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last-mlp/seed-5300-lambda-1",
+      "mode": "frozen",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "5983750ce5684cd75c15fdaec11d431b58b0bb7e9a78397097add17a8eaef3e2"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last-mlp/seed-5301-lambda-1",
+      "mode": "frozen",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "1ba0d53a0d9ea85444d97280f2afbc8ad943376c5d6cf4a2856e1bd3f0742f38"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last-mlp/seed-5302-lambda-1",
+      "mode": "frozen",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "f4271a494744180dc7f7432fb7e9080514b91125a8b8d62a55e2e3255b4bf674"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last-mlp/seed-5303-lambda-1",
+      "mode": "frozen",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "c80125ab0573f5373c952a4b88a55b89f992f72d1659ac2f296eb1bcde88a798"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last-mlp/seed-5304-lambda-1",
+      "mode": "frozen",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "cbf62fa6bfa077265e413374767deed920f27131d97a582767d1d2072251048f"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last32-lstm/seed-5300-lambda-1",
+      "mode": "frozen",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "5795b4e89bf34954bbeb27c884698d357d55fb5fb5014a7b98e3aafdd29a61bc"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last32-lstm/seed-5301-lambda-1",
+      "mode": "frozen",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "cfb86f5d3644fd0bfc081e212c92a4d3b6c60e930360f19a67d18b81659d80e0"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last32-lstm/seed-5302-lambda-1",
+      "mode": "frozen",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "08d46a66bac4cd83dc34c54d8a2d9939cf5c91eca7aeade268daab477dba9f93"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last32-lstm/seed-5303-lambda-1",
+      "mode": "frozen",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "cd49aaa8396f29f2d7eb8a89ffae5998a9c2fdec1641db93f095425950bf6a3c"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-last32-lstm/seed-5304-lambda-1",
+      "mode": "frozen",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "57e88075c2f8f275b330e7d7d7480926eceb9acc148a429a78abce0e467b2cbf"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-mean32-logistic/seed-5300-lambda-1",
+      "mode": "frozen",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "13fbd334078771823a72dd5bc6ecde78fac6af9804163a80d87d541d859540fa"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-mean32-logistic/seed-5301-lambda-1",
+      "mode": "frozen",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "6d52733b27fae7504a1200a4781fbc727e1b490219bc64b95d1a402d57cbd705"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-mean32-logistic/seed-5302-lambda-1",
+      "mode": "frozen",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "396637f965a91959abda8a5fdc1a560876f9d9249b37d738ee570ac3a2a1dbef"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-mean32-logistic/seed-5303-lambda-1",
+      "mode": "frozen",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "9b84f17f8836e31573f7a14eeaae15cbbe77c7beba84493a15d5535121a75e91"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-mean32-logistic/seed-5304-lambda-1",
+      "mode": "frozen",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "68b1cf693bfc76c8f4254b4d2b8dc40c7fa484ee4eec91061f5982c93d1a9344"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-mean32-mlp/seed-5300-lambda-1",
+      "mode": "frozen",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "397f1216e0a08e1a35aef8d018d6ac8bfac33d65247a9d830f4b59d53a799fa1"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-mean32-mlp/seed-5301-lambda-1",
+      "mode": "frozen",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "a09ac6a738617f4c04384dd98c7ac3c8fca86a070d3d4f24ef29f255cd39c0e4"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-mean32-mlp/seed-5302-lambda-1",
+      "mode": "frozen",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "788b131314491645062fb10b89ca3dab9f2e955ebb38a4b29403cdebd60f0058"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-mean32-mlp/seed-5303-lambda-1",
+      "mode": "frozen",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "3e887cac44a2d3d0076dee9eea3d4926aa7f8777779313192324184a3c1810d2"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/frozen-mean32-mlp/seed-5304-lambda-1",
+      "mode": "frozen",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "f76e3f55aaf7aef1f4034302e1d8e8b3e3f59b57a4f55b1806e5d975bc6c7a0c"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last-logistic/seed-5300-lambda-1",
+      "mode": "raw",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "8f6db4687cfa6fd21509a9a68273d70498e33422737e9d73d5578887f486819c"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last-logistic/seed-5301-lambda-1",
+      "mode": "raw",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "6b3d15ef5e993da0c6042d256ed6d42abf95df0ebd133e003dba0dc49541c2fc"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last-logistic/seed-5302-lambda-1",
+      "mode": "raw",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "7615eaa73c90b976e8651d6ccd97e2cf21c434b45b56a50fc645bf5916e4d8db"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last-logistic/seed-5303-lambda-1",
+      "mode": "raw",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "65805fe2185114b79ddb056799cc68d86bd240927288ce9210dbb6d9dd5214a5"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last-logistic/seed-5304-lambda-1",
+      "mode": "raw",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "1392ed5896dc3797ac017b3a9376f632ef00e322a9678f7e20343d3b91096fd4"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last-mlp/seed-5300-lambda-1",
+      "mode": "raw",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "7dfddecbb89b712b4c7a317be05d5c825345b94e4aa2abbc7758bb7954ee8ca1"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last-mlp/seed-5301-lambda-1",
+      "mode": "raw",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "c6d0dab59f63ae1fe909a6200083d3067b03c04f95b022810e59fe7ff70cf486"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last-mlp/seed-5302-lambda-1",
+      "mode": "raw",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "662709ab7fc3af375df65207cf8fcaaf2d477b689ec2e66f0fe503befe78078a"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last-mlp/seed-5303-lambda-1",
+      "mode": "raw",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "2ee180a27f4ddd109ed2231f59951ae542033d4584efab31d52b15382566a97f"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last-mlp/seed-5304-lambda-1",
+      "mode": "raw",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "b58fae644e0dd435f2c164eb4f857445eac4aadc04792ca48a8d0f56f335c8dc"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last32-lstm/seed-5300-lambda-1",
+      "mode": "raw",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "9b0932529f5446d33b402674490e4f368eca9d5daa6890f95b26acdff5cde6ac"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last32-lstm/seed-5301-lambda-1",
+      "mode": "raw",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "c78386cb75c65ee526c5aab8703bea3ffb9de792ccaa220de78ee9a8e6db6214"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last32-lstm/seed-5302-lambda-1",
+      "mode": "raw",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "65f326d1d7dfa49e0d220d415c2c30886c90557472f2a446629cd9e110401b18"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last32-lstm/seed-5303-lambda-1",
+      "mode": "raw",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "137349564de765f25175ddd759fecf3fdb4796345f607eea0f718cea243fc89d"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-last32-lstm/seed-5304-lambda-1",
+      "mode": "raw",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "afcb9e5be570edf3fa3ace863eb20a64ab39a835833c230cc1aec64d8697037c"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-mean32-logistic/seed-5300-lambda-1",
+      "mode": "raw",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "b0a35cd4246928dd83535520b6305c6755dd7ddbd249222f3319c89798178abe"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-mean32-logistic/seed-5301-lambda-1",
+      "mode": "raw",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "5fbac395cb985c8cdf131347e2c7556b76ff0fbc4c7e85712d0e3870dc81ea6e"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-mean32-logistic/seed-5302-lambda-1",
+      "mode": "raw",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "1ebf2dd8768b54f016409245afd8df4c282a6c376d9346b8ee58807deff27d6c"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-mean32-logistic/seed-5303-lambda-1",
+      "mode": "raw",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "7bf1e028eb5c1a6c46f1073575d3e17dc926c798abe208de08d39cdb8829cb44"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/raw-mean32-logistic/seed-5304-lambda-1",
+      "mode": "raw",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "cf2dca7d23f890d92bb4458ab267343f1108737fb95beb4fe667aeb3cfd5fb0f"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-mlp-dev/seed-5300",
+      "mode": "raw",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "7eb61360cf3adad218a7f64e03a97463be5fc535af3f86ffdf24f018ae19c94b"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-mlp-dev/seed-5301",
+      "mode": "raw",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "26f9d76fb4776abce9e6840116ebc29aef2ab47c02c1e19829df51fb6b4cd50d"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-mlp-dev/seed-5302",
+      "mode": "raw",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "f179c3352dd78c068d3cc7a5186b48d6b4ff727d8f9b08da86b39bcbdae3fc25"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-mlp-dev/seed-5303",
+      "mode": "raw",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "13e1059f1517a55dbfafa1b4d91631c57a2e35d3ca973651e0fc60238a6d1c6b"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-mlp-dev/seed-5304",
+      "mode": "raw",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "a42ab0052c8971e3ccbb4929fa49892a3f2049134c9cb69326284067ffe7322b"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last-logistic/seed-5300-lambda-10",
+      "mode": "tuned",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5300,
+      "weight": 10.0,
+      "checkpoint_sha256": "9afa52cbd1e543c0f349945ade364f64498cd03234b4fd81ce0fa6ba40d36ae3"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last-logistic/seed-5301-lambda-10",
+      "mode": "tuned",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5301,
+      "weight": 10.0,
+      "checkpoint_sha256": "f6885bd074f52bea42783fb48a46649bdc4853470ebe4cab58f483777a5b1ae2"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last-logistic/seed-5302-lambda-10",
+      "mode": "tuned",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5302,
+      "weight": 10.0,
+      "checkpoint_sha256": "7b5407639f522d815f576c245f523731503aa2f0e03276c0b426704c639841f0"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last-logistic/seed-5303-lambda-10",
+      "mode": "tuned",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5303,
+      "weight": 10.0,
+      "checkpoint_sha256": "33d27f91b3760a8c23956bef38d631b7a60689fd9ee5fa5297dff923cb5c78a4"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last-logistic/seed-5304-lambda-10",
+      "mode": "tuned",
+      "window": "last",
+      "head": "logistic",
+      "seed": 5304,
+      "weight": 10.0,
+      "checkpoint_sha256": "6fbaa8cfe05ae790e108fe43a48bd3e4a5955173d1f1b72e74bacdbbb2d35e17"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last-mlp/seed-5300-lambda-0.1",
+      "mode": "tuned",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5300,
+      "weight": 0.1,
+      "checkpoint_sha256": "da266d5afcf40cb9baea9c340f51c6bc7e7d370f3f57c75128170324fe29d0fb"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last-mlp/seed-5301-lambda-0.1",
+      "mode": "tuned",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5301,
+      "weight": 0.1,
+      "checkpoint_sha256": "e6fcb7094fccbb198d5ab2ba3fca4dfd60d043ca50c36a973f91e38763c37d57"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last-mlp/seed-5302-lambda-0.1",
+      "mode": "tuned",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5302,
+      "weight": 0.1,
+      "checkpoint_sha256": "c3a4f4b46f9d416c8a8793daa7d16e4b850b9a25eed9ff16fae3bf66552caf55"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last-mlp/seed-5303-lambda-0.1",
+      "mode": "tuned",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5303,
+      "weight": 0.1,
+      "checkpoint_sha256": "f00fec555d05ae09b3c3944186e3d06a73f1eb7357b55bcfcc8b5fd847bfdae7"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last-mlp/seed-5304-lambda-0.1",
+      "mode": "tuned",
+      "window": "last",
+      "head": "mlp",
+      "seed": 5304,
+      "weight": 0.1,
+      "checkpoint_sha256": "7171e624db6039eeb800f990d34a0e7e3417ae5608b72e003dbf45e5e0c06297"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last32-lstm/seed-5300-lambda-10",
+      "mode": "tuned",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5300,
+      "weight": 10.0,
+      "checkpoint_sha256": "6cbc0ca424e6f21a85d9ef56ea53ed2010a9b9fd2450665c659b2d5b07dc0a60"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last32-lstm/seed-5301-lambda-10",
+      "mode": "tuned",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5301,
+      "weight": 10.0,
+      "checkpoint_sha256": "98a770b6b24b21a2a284fd8abad91ede6eb302e330de69a85de769e8fe14c4a5"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last32-lstm/seed-5302-lambda-10",
+      "mode": "tuned",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5302,
+      "weight": 10.0,
+      "checkpoint_sha256": "5b8a9df3d2e2272c51380631738f9dad9cc0577cdb16b31f3c6ed25f39783355"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last32-lstm/seed-5303-lambda-10",
+      "mode": "tuned",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5303,
+      "weight": 10.0,
+      "checkpoint_sha256": "53842ff27a79e3d9d4265912e48c7b27723425f7007b52cffa97c7ef85f189e0"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-last32-lstm/seed-5304-lambda-10",
+      "mode": "tuned",
+      "window": "last32",
+      "head": "lstm",
+      "seed": 5304,
+      "weight": 10.0,
+      "checkpoint_sha256": "494cfe73e8fd8e37f7890ca3a0c29d269f3d5c50251264d9ce7ab023e8e7a972"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-mean32-logistic/seed-5300-lambda-1",
+      "mode": "tuned",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5300,
+      "weight": 1.0,
+      "checkpoint_sha256": "38b2a2f4920c873025b59d42b90db62bf944428f0d58bc918c544315d5135dcf"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-mean32-logistic/seed-5301-lambda-1",
+      "mode": "tuned",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5301,
+      "weight": 1.0,
+      "checkpoint_sha256": "da03012c33d87b4ad4df3fafcf8bba0a9d64bc78db4d208910198f161d3c3755"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-mean32-logistic/seed-5302-lambda-1",
+      "mode": "tuned",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5302,
+      "weight": 1.0,
+      "checkpoint_sha256": "2d094ff4dacea7301b8083b8844435275fe8b7ca04a4e5969c03a6c918238b13"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-mean32-logistic/seed-5303-lambda-1",
+      "mode": "tuned",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5303,
+      "weight": 1.0,
+      "checkpoint_sha256": "089f6aeff428828c8ccb20325c7c151f622b013bb05c51d4ccfc980f36c34ff0"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-mean32-logistic/seed-5304-lambda-1",
+      "mode": "tuned",
+      "window": "mean32",
+      "head": "logistic",
+      "seed": 5304,
+      "weight": 1.0,
+      "checkpoint_sha256": "26c3eb6b042dbbe3401c8f3f9bccaaca91f785945fd1682194f738c4ea5fd88c"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-mean32-mlp/seed-5300-lambda-10",
+      "mode": "tuned",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5300,
+      "weight": 10.0,
+      "checkpoint_sha256": "3bf8b30f723c1060db0a47baa741068984f7aa129082a3cec39799389bb784a2"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-mean32-mlp/seed-5301-lambda-10",
+      "mode": "tuned",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5301,
+      "weight": 10.0,
+      "checkpoint_sha256": "aa5d511d929e837f07b9e27b082f5a71a6230ef3999397066a7e973b873f895b"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-mean32-mlp/seed-5302-lambda-10",
+      "mode": "tuned",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5302,
+      "weight": 10.0,
+      "checkpoint_sha256": "30fa7c288d31c26ca2c9302d30b5849987a1c595233d27013efa189f0cd14a31"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-mean32-mlp/seed-5303-lambda-10",
+      "mode": "tuned",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5303,
+      "weight": 10.0,
+      "checkpoint_sha256": "55cbd6de589aad2b330f412b708dd4375794ec106b5bb67536b3212bcf5ecd92"
+    },
+    {
+      "path": "/home/gong8/Projects/cis5300-m3/balanced-m3/runs/tuned-mean32-mlp/seed-5304-lambda-10",
+      "mode": "tuned",
+      "window": "mean32",
+      "head": "mlp",
+      "seed": 5304,
+      "weight": 10.0,
+      "checkpoint_sha256": "bf838cf4f645be1c9965ef8e90efa847a35d263257c6159f2ef158a6bd9351f9"
+    }
+  ]
+}
