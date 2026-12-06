@@ -32,6 +32,12 @@ On dev the pilot checks token-level parity with ordinary 1B generation and compa
 
 `routing-lock.json` binds the dataset, code, generation configurations and the 15 checkpoint hashes. Each probe and seed gets a dev order statistic at each target, rounded to the nearest call. At an exact score tie, ascending salted SHA-256 of the ID decides the order. The boundary applies independently to each test request. Generation caches contain atomic per-ID files. Restart with the same batch size, dataset order and shard layout to resume. Fixed batches preserve the padding context after interruption.
 
+## Dev checks on Spruce
+
+All 15 selected checkpoint SHA-256 values matched the M3 dev lock. The Drive formal archive's 15 dev probability files matched the Spruce CSVs after applying the M3 prior correction once to the Spruce values.
+
+In the first eight dev questions, the 1B output text, parsed answers, and correctness labels all matched M2. Enabling the router's prefill callback preserved ordinary greedy tokens for the batch and the two singleton checks. The largest absolute difference from M3's corrected probabilities in these checks was 0.00005435. The first pilot reproduced a 0.038 difference with the original frozen checkpoints and archived features when probe matmul used `highest`. M3's `high` setting with its original batch size of 64 reproduced the saved dev probabilities exactly from those archived features. The SAE's minimum matrix row count preserves the batched encoder path when serving one request.
+
 ## Replay and timing
 
 Replay uses one cached answer per model and question across all five probe seeds. A seeded random ordering independently supplies exactly as many 4B calls as each corresponding probe and seed. It sees the number of calls and the test IDs. The paired percentile bootstrap draws 10,000 samples of questions and retains all five seeds' outcomes for each strategy on each sampled question. The intervals use per-comparison α = 0.05.
