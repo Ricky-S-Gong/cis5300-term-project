@@ -2,8 +2,7 @@
 
 The final report presents **wrong referent (B)** and **omitted multiplier (C)**.
 For each behavior, the top 10, 20, or 30 train-ranked SAE latents are zeroed
-together at the last valid prompt token in layer 13. Full SAE reconstruction
-at the same position serves as the baseline.
+together at the last valid prompt token in layer 13. The baseline reconstructs the same token with every SAE feature intact.
 
 | File | Purpose |
 | --- | --- |
@@ -29,10 +28,7 @@ python "$ABLATION/joint_ab.py" supervise behavior-study behavior-study-joint-bc 
 python "$ABLATION/joint_ab_review.py" primary behavior-study behavior-study-joint-bc --batch 001
 ```
 
-Apply the labeling protocol to the blinded packets. Save the keyed
-`primary-labels-*.json`, `independent-labels-*.json`, and
-`adjudication-labels-*.json` files before the corresponding scoring step.
-The archive's B and C locks were created separately. To resume those exact
-runs, use their byte-for-byte source and checkpoints rather than a newly
-combined workspace. The local `archive/` directory is excluded from Git and
-the submission package.
+Label the blinded packets and save the primary, independent, and adjudicated
+labels in separate JSON files. See [BEHAVIORS.md](BEHAVIORS.md) for the fields.
+We ran B and C separately for the report. To resume either run, use its
+archived code, checkpoints, and lock file.

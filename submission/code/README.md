@@ -11,8 +11,7 @@ python -m pip install -r code/requirements.txt
 
 ## Recompute the reported tables
 
-Use the frozen data and cached per-question predictions. These commands require
-neither a GPU nor a model download.
+The commands below score the saved answers and predictions on a CPU.
 
 ```bash
 python code/milestones/milestone2/score.py output/baselines/majority.csv output/probing/test_gold.csv
@@ -22,8 +21,8 @@ python code/milestones/milestone4/routing_transfer/score.py output/svamp-routing
 python code/milestones/milestone4/ablation/score_report.py output/joint-ablation/test-pairs.jsonl
 ```
 
-The replay commands write derived tables to their input directories. The
-[output guide](../output/README.md) explains the expected results and their fields.
+The routing scripts write their tables next to the saved answers. See the
+[output guide](../output/README.md) for example scores.
 
 ## Train the probes or generate fresh answers
 
@@ -45,7 +44,5 @@ The replay commands write derived tables to their input directories. The
    for train-only feature selection and review. The supplied paired records
    include the reviewed outcomes for the two behaviors in the final report.
 
-Run GPU generation in a separate workspace with the documented model and
-checkpoint revisions. The locks bind generation settings and, in some cases,
-exact source bytes. For an exact restart of a historical run, retain the
-corresponding frozen source and lock.
+Use a new workspace for GPU runs. If you want to resume an old run, use the
+same code, model files, and settings recorded in its lock file.

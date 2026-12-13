@@ -1,8 +1,6 @@
 provenance: >-
-  These templates reconstruct the discovery review and labeling instructions from
-  the archived scripts and protocol. The verbatim prompts were not preserved in
-  these records. The templates document the workflow and are not loaded by the
-  experiment runner.
+  We reconstructed these prompts from the review records. They describe the
+  review but are not called by the experiment scripts.
 
 discovery:
   sources:

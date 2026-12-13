@@ -1,8 +1,7 @@
 # Data
 
-The submission archive includes the four frozen JSONL splits. Each record
-contains a stable question ID, source, question text, and numeric reference.
-The manifest records the dataset versions, split sizes, and file hashes.
+Each JSONL record has a question ID, dataset name, question text, and
+the reference answer. The ZIP includes all four splits.
 
 | File | Questions | Use |
 | --- | ---: | --- |
@@ -13,6 +12,5 @@ The manifest records the dataset versions, split sizes, and file hashes.
 
 The GSM8K train/dev split uses seed 5300. Run
 `python code/src/data/prepare_data.py /tmp/cis5300-data` from the extracted archive root
-to rebuild all four splits from the pinned sources in a separate directory.
-See the [original split documentation](https://github.com/Ricky-S-Gong/cis5300-term-project/blob/main/milestones/milestone1/data.md)
-and the included licenses for data provenance.
+to rebuild the splits in a separate directory. See the [original split documentation](https://github.com/Ricky-S-Gong/cis5300-term-project/blob/main/milestones/milestone1/data.md)
+for the original dataset links. The licenses are in this folder.

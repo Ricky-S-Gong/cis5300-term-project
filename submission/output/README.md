@@ -1,8 +1,7 @@
 # Predictions and gold labels
 
 Start in the root of the extracted archive after the [CPU setup](../code/README.md).
-The output directories contain the model predictions and gold labels or answers
-needed to recompute the final-report comparisons.
+Each folder has the predictions and gold labels or answers used in the paper.
 
 | Location | Contents |
 | --- | --- |
@@ -30,13 +29,12 @@ with each `output/probing/lambda-sweep/seed-5300-lambda-*/dev.csv` and
 `output/probing/dev_gold.csv`. The AUROCs for λ = 0.1, 1, and 10 are 0.7355,
 0.7352, and 0.7466. GSM8K routing replay gives Raw Last MLP accuracy 75.77% and
 4B call rate 31.68% at the 25% dev target. In the joint ablation table, B20
-fixes 13 errors and introduces 9, and C20 fixes 11 and introduces 5. The error
-rate uses judgeable pairs among eligible, non-disclosed questions. The
-accuracy rate always uses the full test set. The training-prevalence figures
+fixes 13 errors and introduces 9, and C20 fixes 11 and introduces 5. We count a pair for the target-error rate when both answers can be judged
+and the question was eligible and outside the examples used to define the
+errors. Accuracy uses the full test set. The training-prevalence figures
 use 6,726 training questions per behavior in
 `joint-ablation/train-behavior-labels.jsonl`. The labels mark 1,102 wrong
 referents (16.4%) and 593 omitted multipliers (8.8%).
 
-The replay scripts also compute diagnostic comparisons from their required
-input caches. The submitted answer caches contain both model outputs because
-routing and matched random baselines choose between those same outputs.
+The routing folders include both models’ answers so the probe routers and
+random baseline can choose between the same answers.
