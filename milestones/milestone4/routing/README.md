@@ -28,7 +28,8 @@ timing measurements when it finds them.
 
 ## Generate new answers on Spruce
 
-Use the M3 environment with PyTorch 2.6, CUDA 12.4, and Transformers 4.56.2.
+Spruce is the remote server where we ran our GPU experiments. On Spruce, use
+the M3 environment with PyTorch 2.6, CUDA 12.4, and Transformers 4.56.2.
 The M3 workspace needs both input archives and the checkpoints from the M3
 dev lock. The model directories should match
 [the recorded revisions](examples/routing-lock.json).

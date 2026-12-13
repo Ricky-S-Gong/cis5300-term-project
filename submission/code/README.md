@@ -38,8 +38,8 @@ The routing scripts write their tables next to the saved answers. See the
    frozen logistic heads also run on CPU.
 4. Follow the [GSM8K routing instructions](../../milestones/milestone4/routing/README.md)
    to get the two Gemma revisions, check generation parity, and run the dev
-   and test sweeps. The team used PyTorch 2.6.0+cu124, Transformers 4.56.2,
-   and A100 GPUs. The SVAMP adapter applies the GSM8K lock unchanged.
+   and test sweeps. We ran the GPU experiments on Spruce, a remote server with NVIDIA A100
+   GPUs, using PyTorch 2.6.0+cu124 and Transformers 4.56.2. The SVAMP adapter applies the GSM8K lock unchanged.
 5. Follow the [joint ablation protocol](../../milestones/milestone4/ablation/README.md)
    for train-only feature selection and review. The supplied paired records
    include the reviewed outcomes for the two behaviors in the final report.

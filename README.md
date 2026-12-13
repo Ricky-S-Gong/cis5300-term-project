@@ -29,7 +29,8 @@ autoencoder (SAE) features to see which reasoning steps changed.
 
 The course ZIP includes the data, code, and saved answers used in the paper.
 You can rerun the scoring on a CPU. For a new training or generation run, see
-the setup instructions for the experiment you want below.
+the setup instructions for the experiment you want below. We used Spruce, a
+remote server with NVIDIA A100 GPUs, for training and model inference.
 
 | Where | What to look for |
 | --- | --- |
