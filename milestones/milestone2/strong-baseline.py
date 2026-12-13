@@ -4,6 +4,7 @@ Fit a last-token MLP using train features and select a checkpoint on dev.
 By default, load the saved Raw checkpoint for seed 5300 and predict on CPU.
 Prediction writes a CSV with id and p_failure for score.py.
 """
+
 import argparse
 from pathlib import Path
 
@@ -16,9 +17,15 @@ def build_mlp(width):
     from torch import nn
 
     return nn.Sequential(
-        nn.Linear(width, 128), nn.ReLU(), nn.Dropout(0.15),
-        nn.Linear(128, 64), nn.ReLU(), nn.Dropout(0.15),
-        nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 1),
+        nn.Linear(width, 128),
+        nn.ReLU(),
+        nn.Dropout(0.15),
+        nn.Linear(128, 64),
+        nn.ReLU(),
+        nn.Dropout(0.15),
+        nn.Linear(64, 32),
+        nn.ReLU(),
+        nn.Linear(32, 1),
     )
 
 
@@ -32,7 +39,9 @@ def predict_mlp(features, kind, seed, artifacts):
     with np.load(artifacts / f"{kind}-preprocessing.npz") as prep:
         inputs = scaled_inputs(features, prep["columns"], prep["scale"])
     model = build_mlp(inputs.shape[1])
-    weights = torch.load(artifacts / f"{kind}-{seed}.pt", map_location="cpu", weights_only=True)
+    weights = torch.load(
+        artifacts / f"{kind}-{seed}.pt", map_location="cpu", weights_only=True
+    )
     model.load_state_dict(weights)
     model.eval()
     with torch.inference_mode():
@@ -48,7 +57,7 @@ def train_mlp(archive, kind, seed, device, artifacts):
     dev_y, dev = read_split_features(archive, kind, "last", "dev", labeled=True)
     scale = np.zeros(train.shape[1], dtype=train.dtype)
     for offset in range(0, len(train), 256):
-        scale = np.maximum(scale, np.abs(train[offset:offset + 256]).max(axis=0))
+        scale = np.maximum(scale, np.abs(train[offset : offset + 256]).max(axis=0))
     columns = np.flatnonzero(scale) if kind == "sae" else np.arange(len(scale))
     scale = scale[columns]
     scale[scale == 0] = 1
@@ -75,7 +84,10 @@ def train_mlp(archive, kind, seed, device, artifacts):
         print(f"Epoch {epoch}: dev AUROC={auc:.6f}")
         if auc > best_auc:
             best_auc, best_epoch = auc, epoch
-            best_weights = {name: weight.detach().cpu().clone() for name, weight in model.state_dict().items()}
+            best_weights = {
+                name: weight.detach().cpu().clone()
+                for name, weight in model.state_dict().items()
+            }
         if epoch - best_epoch >= 5:
             break
 
@@ -91,8 +103,12 @@ def main():
     parser.add_argument("--output", help="Write test predictions")
     parser.add_argument("--representation", choices=("raw", "sae"), default="raw")
     parser.add_argument("--seed", type=int, choices=(5300, 5301, 5302), default=5300)
-    parser.add_argument("--train", action="store_true", help="Fit an MLP on train and dev")
-    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu", help="Training device")
+    parser.add_argument(
+        "--train", action="store_true", help="Fit an MLP on train and dev"
+    )
+    parser.add_argument(
+        "--device", choices=("cpu", "cuda"), default="cpu", help="Training device"
+    )
     args = parser.parse_args()
     if not args.train and args.output is None:
         parser.error("--output is required for prediction")
@@ -102,10 +118,14 @@ def main():
         if (args.artifacts / f"{args.representation}-{args.seed}.pt").exists():
             parser.error("Select a fresh artifact directory for training")
         args.artifacts.mkdir(parents=True, exist_ok=True)
-        train_mlp(args.archive, args.representation, args.seed, args.device, args.artifacts)
+        train_mlp(
+            args.archive, args.representation, args.seed, args.device, args.artifacts
+        )
         if args.output is None:
             return
-    ids, features = read_split_features(args.archive, args.representation, "last", "test")
+    ids, features = read_split_features(
+        args.archive, args.representation, "last", "test"
+    )
     scores = predict_mlp(features, args.representation, args.seed, args.artifacts)
     write_predictions(args.output, ids, scores.tolist())
 

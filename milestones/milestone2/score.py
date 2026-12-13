@@ -4,6 +4,7 @@ Read two CSV files with columns id,p_failure and id,failure. Align by ID,
 validate the inputs, and print AUROC, average precision, Brier score, and
 accuracy at a 0.5 threshold as JSON.
 """
+
 import argparse
 import csv
 import json

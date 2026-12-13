@@ -6,3 +6,9 @@
 main.pdf
 /data/
 *.tar.gz
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.ruff_cache/
+/milestones/milestone4/ablation/archive/

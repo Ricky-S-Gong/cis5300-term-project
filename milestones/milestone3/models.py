@@ -18,7 +18,9 @@ class JumpReLU(torch.autograd.Function):
         bandwidth = 0.01
         near = (values - threshold).abs() < bandwidth / 2
         threshold_gradient = -gradient * threshold * near / bandwidth
-        return gradient * (values > threshold), threshold_gradient.sum_to_size(threshold.shape)
+        return gradient * (values > threshold), threshold_gradient.sum_to_size(
+            threshold.shape
+        )
 
 
 class SAE(nn.Module):
@@ -43,12 +45,20 @@ class Probe(nn.Module):
 
     def __init__(self, width: int, head: str) -> None:
         super().__init__()
-        self.recurrent = nn.LSTM(width, 128, batch_first=True) if head == "lstm" else None
+        self.recurrent = (
+            nn.LSTM(width, 128, batch_first=True) if head == "lstm" else None
+        )
         self.head = (
             nn.Sequential(
-                nn.Linear(width, 128), nn.ReLU(), nn.Dropout(0.15),
-                nn.Linear(128, 64), nn.ReLU(), nn.Dropout(0.15),
-                nn.Linear(64, 32), nn.ReLU(), nn.Linear(32, 1),
+                nn.Linear(width, 128),
+                nn.ReLU(),
+                nn.Dropout(0.15),
+                nn.Linear(128, 64),
+                nn.ReLU(),
+                nn.Dropout(0.15),
+                nn.Linear(64, 32),
+                nn.ReLU(),
+                nn.Linear(32, 1),
             )
             if head == "mlp"
             else nn.Linear(128 if self.recurrent is not None else width, 1)
@@ -57,5 +67,7 @@ class Probe(nn.Module):
     def forward(self, features: Tensor, lengths: Tensor) -> Tensor:
         if self.recurrent is not None:
             states, _ = self.recurrent(features)
-            features = states[torch.arange(len(states), device=states.device), lengths - 1]
+            features = states[
+                torch.arange(len(states), device=states.device), lengths - 1
+            ]
         return self.head(features).flatten()

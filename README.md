@@ -1,38 +1,48 @@
-# Before the Answer: Predicting Small Language Model Failures with Sparse Autoencoder Features
+# Before the Answer: What Prompt Activations Reveal About Math Reasoning Failures
 
-## Introduction
+CIS 5300 Natural Language Processing, Fall 2026
 
-CIS 5300 Fall 2026 term project by Ricky Gong, Eric Gu, Allan Meng, and Jerry Li.
+Ricky Gong, Eric Gu, Allan Meng, and Jerry Li · University of Pennsylvania
 
-We study whether sparse autoencoder features extracted from prompt activations can predict Gemma 3 1B IT failures before answer generation, and whether these predictions improve the accuracy–cost trade-off of routing questions to Gemma 3 4B IT. We compare SAE-based probes with raw hidden-state probes and simple baselines, using GSM8K for the main task and SVAMP for transfer evaluation.
+Can a language model's prompt activations tell us it will fail before it starts
+answering? We study Gemma 3 on math word problems. We compare raw activations
+with frozen and task-tuned sparse autoencoder (SAE) features, route likely
+failures from Gemma 3 1B IT to 4B IT, and intervene on groups of SAE latents
+associated with two recurring reasoning errors.
 
-The main experiment uses the 1B-IT layer-13 residual SAE with 16,384 features and target L0 60. See [experiment configuration](docs/experiment.md) for verified checkpoint details, activation extraction, and preflight checks.
+- **Probing.** Raw last-token MLP had the highest GSM8K test failure AUROC
+  (0.7788). The task-tuned last-token SAE with a logistic probe had the highest
+  test classification accuracy (71.98%).
+- **Routing.** At the primary 25% development target, Raw Last MLP reached
+  75.77% GSM8K accuracy with 31.68% of questions sent to 4B, compared with 61.18%
+  for 1B alone. Applying the frozen GSM8K policies to SVAMP improved accuracy
+  over 1B alone at lower realized 4B call rates.
+- **Joint ablation.** Top 20 gave the largest observed net decrease in wrong
+  referents and omitted multipliers. Top 30 gave the largest increase in
+  final-answer accuracy for both behaviors. The target-error comparisons were
+  statistically inconclusive.
 
-## Milestones
+## Final deliverables and reproduction
 
-| Milestone | Content | Materials |
-| --- | --- | --- |
-| Milestone&nbsp;1 | Literature review of three papers and collection of training, development, test, and transfer data. | [Submission files and LaTeX](milestones/milestone1/) · [Overleaf report](https://www.overleaf.com/project/6aeba2d2101bae6c7ee2954b) |
-| Milestone&nbsp;2 | Evaluation code, simple baseline, and published baseline; due November 18. Experiments not yet run. | [Execution plan](docs/milestone2-plan.md) |
-| Milestone&nbsp;3 | Extended probe designs, balanced training, and five-seed GSM8K evaluation. | [Code, report, and reproduction guide](milestones/milestone3/) · [Submission ZIP](https://drive.google.com/file/d/1rv_aOCFz7rIpHif7DvqJhkWd8TQYU5HY/view) |
+- [Final report](https://www.overleaf.com/project/6b1837d5836f695aa02041ca)
+- [Presentation](https://docs.google.com/presentation/d/1RoyECZYTf2lBt81zUnGoLzAGEqIQ26_1e40a-pauxDQ/edit)
+- [Code setup and reproduction commands](submission/code/README.md)
+- [Dataset schema, source and splits](submission/data/README.md)
+- [Saved predictions and evaluation commands](submission/output/README.md)
 
-## Data
+The course archive uses the `data/`, `code/`, and `output/` layout. It
+includes the splits, code, gold labels, and per-question outputs used in the
+final report and its appendix. The archive is the starting point for rerunning
+the evaluation on a CPU. The instructions also document the inputs needed for
+GPU training and generation.
 
-| Dataset | Split | Items | Use |
-| --- | --- | ---: | --- |
-| GSM8K | Train | 6,726 | Fit probes |
-| GSM8K | Dev | 747 | Tune probes and routing thresholds |
-| GSM8K | Test | 1,319 | Final held-out evaluation |
-| SVAMP | Transfer | 1,000 | Transfer evaluation without retuning |
+## Source tree
 
-The official GSM8K training set is split into train and dev with seed 5300, preserving the official test set. Normalized-question checks find no overlap between the four splits. Each UTF-8 JSONL record contains a stable ID, source, question, and numeric gold answer.
-
-[Download the complete data archive](https://drive.google.com/file/d/1qSzlqdChgsf74QUKpKvuO18wimn2RehR/view) · [Data format, sources, and collection details](milestones/milestone1/data.md) · [Team Drive folder](https://drive.google.com/drive/folders/1ty8y78ChJFCK8uVoRE5EUXBuuNA1Ivaf)
-
-To reproduce the data from pinned sources, run from the repository root
-
-```bash
-python3 src/data/prepare_data.py /tmp/cis5300-m1/data
-```
-
-This uses Python's standard library and CPU, validates the records and train/dev/test overlaps, and creates `/tmp/cis5300-m1/data.tar.gz`. On macOS installations missing Python's default CA certificates, prefix the command with `SSL_CERT_FILE=/etc/ssl/cert.pem` to use the system trust store.
+| Location | Purpose |
+| --- | --- |
+| [src/data](src/data/) | Prepare the pinned datasets and parse the model's final answers |
+| [milestones/milestone2](milestones/milestone2/) | Evaluation and simple and published probing baselines |
+| [milestones/milestone3](milestones/milestone3/) | Train and evaluate the five-seed probing matrix |
+| [milestones/milestone4/routing](milestones/milestone4/routing/) | GSM8K routing, replay and online timing |
+| [milestones/milestone4/routing_transfer](milestones/milestone4/routing_transfer/) | Replay frozen routing policies on SVAMP |
+| [milestones/milestone4/ablation](milestones/milestone4/ablation/) | Rank SAE latents, intervene during prefill, and score the paired behavior changes |

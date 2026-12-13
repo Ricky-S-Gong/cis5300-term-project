@@ -1,0 +1,51 @@
+provenance: >-
+  These templates reconstruct the discovery review and labeling instructions from
+  the archived scripts and protocol. The verbatim prompts were not preserved in
+  these records. The templates document the workflow and are not loaded by the
+  experiment runner.
+
+discovery:
+  sources:
+    - screen_other_behaviors.py
+    - screen_multipliers.py
+  prompt: |-
+    Read the questions and incorrect solutions. Identify recurring reasoning
+    errors. For each pattern, describe the error and give examples with the
+    steps that show it.
+
+  follow_up_screening: >-
+    The archived scripts used comparison cues to shortlist potential reference
+    errors and unit-rate wording and answer-to-reference ratios to shortlist
+    potential multiplier errors. Reviewers checked the reasoning to confirm
+    whether a shortlisted case illustrated the candidate pattern.
+
+labeling:
+  sources:
+    - BEHAVIORS.md
+    - formal_train.py
+    - joint_ab_review.py
+  answer_judge: GPT-6.2 Sol
+  behavior_codes:
+    B: Wrong referent
+    C: Omitted multiplier
+  eligibility_instructions: |-
+    Read the question alone. For B (Wrong referent), mark it eligible if a
+    comparison has an identifiable reference entity, attribute, quantity, or
+    time point. For C (Omitted multiplier), mark it eligible if computing the
+    requested result requires multiplying a count by its associated per-unit
+    quantity. Assess each behavior separately.
+
+    Record an eligible Boolean and an evidence string for each question and
+    behavior. For an eligible question, identify the reference or the required
+    multiplication. The evidence may be empty for an ineligible question.
+  prompt: |-
+    Read the question and solution. Label only the assigned behavior.
+
+    B (Wrong referent) means using the wrong entity, quantity, or time point as
+    the reference in a comparison. C (Omitted multiplier) means using a count
+    as the total without multiplying by the required amount per unit.
+
+    Return one JSON object keyed by the input record IDs. For each record, set
+    "error" to true if the error is present, false if absent, or null if
+    unclear. In "evidence", cite the relevant step or explain why it cannot
+    be judged.

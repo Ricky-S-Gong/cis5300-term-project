@@ -5,6 +5,7 @@ Logistic mode trains or loads a Raw or SAE probe for last-token or mean32
 features. It fits on train and selects regularization by dev AUROC.
 Both modes write a CSV with id and p_failure for score.py.
 """
+
 import argparse
 import json
 from pathlib import Path
@@ -70,7 +71,9 @@ def train_logistic(archive, kind, window, destination):
     solver = "newton-cg" if window == "last" else "lbfgs"
     best_auc = -np.inf
     for c in (0.01, 0.1, 1.0, 10.0):
-        model = LogisticRegression(C=c, solver=solver, max_iter=2000, tol=1e-4, random_state=5300)
+        model = LogisticRegression(
+            C=c, solver=solver, max_iter=2000, tol=1e-4, random_state=5300
+        )
         with warnings.catch_warnings():
             warnings.simplefilter("error", ConvergenceWarning)
             model.fit(train, train_y)
@@ -80,7 +83,11 @@ def train_logistic(archive, kind, window, destination):
             best_model, best_auc = model, auc
     name = model_name(kind, window)
     joblib.dump(
-        {"models": {name: best_model}, f"{kind}_scaler": scaler, "sae_columns": columns},
+        {
+            "models": {name: best_model},
+            f"{kind}_scaler": scaler,
+            "sae_columns": columns,
+        },
         destination,
     )
     print(f"Selected {name}: C={best_model.C:g}, dev AUROC={best_auc:.6f}")
@@ -93,8 +100,12 @@ def main():
     parser.add_argument("--model", choices=("majority", "logistic"), default="majority")
     parser.add_argument("--representation", choices=("raw", "sae"), default="raw")
     parser.add_argument("--window", choices=("last", "mean32"), default="last")
-    parser.add_argument("--artifacts", type=Path, help="Directory with frozen_models.joblib")
-    parser.add_argument("--train", action="store_true", help="Fit a logistic model on train and dev")
+    parser.add_argument(
+        "--artifacts", type=Path, help="Directory with frozen_models.joblib"
+    )
+    parser.add_argument(
+        "--train", action="store_true", help="Fit a logistic model on train and dev"
+    )
     args = parser.parse_args()
     if not args.train and args.output is None:
         parser.error("--output is required for prediction")
@@ -108,13 +119,19 @@ def main():
         if args.train:
             destination = args.artifacts / "frozen_models.joblib"
             if destination.exists():
-                parser.error("Select an artifact directory without frozen_models.joblib")
+                parser.error(
+                    "Select an artifact directory without frozen_models.joblib"
+                )
             args.artifacts.mkdir(parents=True, exist_ok=True)
             train_logistic(args.archive, args.representation, args.window, destination)
             if args.output is None:
                 return
-        ids, features = read_split_features(args.archive, args.representation, args.window, "test")
-        scores = predict_logistic(features, args.representation, args.window, args.artifacts).tolist()
+        ids, features = read_split_features(
+            args.archive, args.representation, args.window, "test"
+        )
+        scores = predict_logistic(
+            features, args.representation, args.window, args.artifacts
+        ).tolist()
     write_predictions(args.output, ids, scores)
 
 

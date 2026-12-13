@@ -55,7 +55,9 @@ def write_predictions(path, ids, scores):
 
 def labels(archive: Path, split: str) -> tuple[dict[str, int], dict[str, int]]:
     with ZipFile(archive) as file:
-        rows = [json.loads(line) for line in file.read(f"{split}/labels.jsonl").splitlines()]
+        rows = [
+            json.loads(line) for line in file.read(f"{split}/labels.jsonl").splitlines()
+        ]
     return (
         {row["id"]: row["failure"] for row in rows},
         {row["id"]: row["failure"] for row in rows if row.get("parse_ok")},
@@ -85,17 +87,26 @@ def bootstrap(y: np.ndarray, comparisons: list[tuple[np.ndarray, np.ndarray]]) -
                 cuts = np.concatenate(([0], np.flatnonzero(np.diff(row[order])) + 1))
                 positive = np.add.reduceat(weights * y[order], cuts, axis=1)
                 negative = np.add.reduceat(weights * (1 - y[order]), cuts, axis=1)
-                wins = (positive * (np.cumsum(negative, axis=1) - 0.5 * negative)).sum(1)
+                wins = (positive * (np.cumsum(negative, axis=1) - 0.5 * negative)).sum(
+                    1
+                )
                 estimates.append(wins / (positive.sum(1) * negative.sum(1)))
-            cached[key] = (np.mean(estimates, axis=0), mean(roc_auc_score(y, row) for row in samples))
+            cached[key] = (
+                np.mean(estimates, axis=0),
+                mean(roc_auc_score(y, row) for row in samples),
+            )
         return cached[key]
 
     contrasts = []
     for first, second in comparisons:
         first_draws, first_point = aucs(first)
         second_draws, second_point = aucs(second)
-        contrasts.append([first_point - second_point,
-                          *np.percentile(first_draws - second_draws, [2.5, 97.5]).tolist()])
+        contrasts.append(
+            [
+                first_point - second_point,
+                *np.percentile(first_draws - second_draws, [2.5, 97.5]).tolist(),
+            ]
+        )
     return contrasts
 
 
@@ -125,7 +136,9 @@ def main() -> None:
     predictions = read_csv(args.predictions, "p_failure", float)
     gold = read_csv(args.gold, "failure", int)
     result = score(predictions, gold)
-    result["accuracy"] = mean((predictions[key] >= args.threshold) == label for key, label in gold.items())
+    result["accuracy"] = mean(
+        (predictions[key] >= args.threshold) == label for key, label in gold.items()
+    )
     print(json.dumps(result, indent=2))
 
 
